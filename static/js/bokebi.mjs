@@ -1,14 +1,17 @@
 export function enhanceSharing(root, platform) {
+  const url = root.dataset.shareUrl;
   for (const group of root.querySelectorAll("[data-copy-group]")) {
     const button = group.querySelector("[data-copy]");
     const message = group.querySelector("textarea");
     const status = group.querySelector('[role="status"]');
+    const text = message.value + "\n\n" + url;
     button.hidden = false;
     button.addEventListener("click", async () => {
       try {
-        await platform.clipboard.writeText(message.value);
+        await platform.clipboard.writeText(text);
         status.textContent = "Message copié.";
       } catch {
+        message.value = text;
         message.focus();
         message.select();
         status.textContent = "Le texte est sélectionné. Copie-le manuellement.";
@@ -17,21 +20,22 @@ export function enhanceSharing(root, platform) {
   }
 
   if (typeof platform.share === "function") {
-    const group = root.querySelector("[data-share]");
-    const button = group.querySelector("[data-native]");
-    const status = group.querySelector('[role="status"]');
+    const button = root.querySelector("[data-native]");
+    const status = root.querySelector("[data-share-status]");
     button.hidden = false;
     button.addEventListener("click", async () => {
       status.textContent = "";
       try {
-        await platform.share({ title: "Bokebi", url: group.querySelector("[data-home]").href });
+        await platform.share({ title: "Bokebi", url });
       } catch (error) {
         if (error.name !== "AbortError") {
-          status.textContent = "Le partage est indisponible. Tu peux copier le lien.";
+          status.textContent = "Tu peux copier un message avec le lien.";
         }
       }
     });
   }
 }
 
-enhanceSharing(document, navigator);
+for (const root of document.querySelectorAll("[data-share-url]")) {
+  enhanceSharing(root, navigator);
+}

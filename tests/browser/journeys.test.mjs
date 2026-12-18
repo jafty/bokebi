@@ -47,15 +47,18 @@ test("demande au clavier, confirmation privée et copie du lien commun", async (
   t.after(() => stranger.close());
   assert.equal((await stranger.goto(receipt)).status(), 404);
 
-  await page.locator("main").getByRole("link", { name: "Partager Bokebi" }).click();
+  await page.locator("main").getByRole("link", { name: "Partager avec un collègue" }).click();
   await page.waitForURL(new URL("/partager/", baseURL).href);
   assert.equal(await page.evaluate(() => document.referrer), "");
+  const shareUrl = await page.locator("[data-share-url]").getAttribute("data-share-url");
+  assert.doesNotMatch(await page.locator("main").innerText(), /https?:\/\//);
   for (const group of await page.locator("[data-copy-group]").all()) {
     await group.getByRole("button").click();
     await group.getByText("Message copié.").waitFor();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    assert.equal(copied, await group.locator("textarea").inputValue());
-    assert.ok(copied.endsWith("\n\nhttps://www.bokebi.fr/"));
+    const message = await group.locator("textarea").inputValue();
+    assert.doesNotMatch(message, /https?:\/\//);
+    assert.equal(copied, message + "\n\n" + shareUrl);
     assert.doesNotMatch(copied, /reader@example.com|confirmation|planning|contrat/);
   }
   assert.ok(await page.locator(".qr img").evaluate((img) => img.complete && img.naturalWidth > 0));
@@ -70,7 +73,7 @@ test("sur téléphone, l’adresse seule suffit même sans JavaScript", async (t
   const fields = page.getByRole("checkbox");
   assert.equal(await fields.count(), 10);
   assert.equal(await page.locator("input:checked").count(), 0);
-  await page.getByRole("link", { name: /laisser seulement/ }).click();
+  await page.getByRole("link", { name: /laisse seulement/ }).click();
   await page.getByLabel("Ton adresse e-mail").fill("mobile@example.com");
   await page.getByRole("button", { name: "Envoyer ma demande" }).click();
   await page.waitForURL("**/confirmation/");
@@ -78,7 +81,8 @@ test("sur téléphone, l’adresse seule suffit même sans JavaScript", async (t
   await page.goto("/partager/");
   assert.equal(await page.locator("button:visible").count(), 0);
   assert.equal(await page.locator("textarea:visible").count(), 3);
-  assert.equal(await page.locator("[data-home]").getAttribute("href"), "https://www.bokebi.fr/");
+  assert.equal(await page.getByRole("link", { name: "Ouvrir l’accueil à partager" }).getAttribute("href"),
+    await page.locator("[data-share-url]").getAttribute("data-share-url"));
   await page.goto("/faire-le-point/");
   assert.equal(await page.locator("main li").count(), 6);
   assert.equal(await page.locator("form").count(), 0);
@@ -93,8 +97,11 @@ test("le partage natif transmet uniquement l’accueil après un geste volontair
   });
   await page.goto("/partager/?test=secret");
   assert.deepEqual(await page.evaluate(() => window.shared), []);
-  await page.getByRole("button", { name: "Partager le lien" }).click();
-  assert.deepEqual(await page.evaluate(() => window.shared), [{ title: "Bokebi", url: "https://www.bokebi.fr/" }]);
+  await page.getByRole("button", { name: "Partager avec un collègue" }).click();
+  const url = await page.locator("[data-share-url]").getAttribute("data-share-url");
+  assert.equal(new URL(url).pathname, "/");
+  assert.equal(new URL(url).search, "");
+  assert.deepEqual(await page.evaluate(() => window.shared), [{ title: "Bokebi", url }]);
 });
 
 test("premier écran lisible, aucun débordement à partir de 320 px", async (t) => {
@@ -115,8 +122,8 @@ test("premier écran lisible, aucun débordement à partir de 320 px", async (t)
         assert.equal(await page.locator(".hero a").count(), 1);
         const box = await page.locator(".hero .assurance").boundingBox();
         assert.ok(box.y + box.height <= height);
-        await page.locator("summary").first().click();
-        assert.ok(await page.locator("details").first().locator("p").isVisible());
+        assert.equal(await page.locator(".faq h3:visible").count(), 8);
+        assert.equal(await page.locator(".faq p:visible").count(), 8);
       }
     }
   }

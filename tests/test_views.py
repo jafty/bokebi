@@ -32,7 +32,8 @@ def test_landing_has_one_action_in_hero_and_explains_small_team_support(client):
     assert 'href="/aide/">Recevoir de l’aide' in hero
     assert "Gratuit et confidentiel" in hero
     assert "<svg" not in html and "On peut faire le point" not in html
-    assert "Toulouse et sa métropole" in html and "seulement trois" in html
+    assert "Toulouse et sa métropole" not in hero and "seulement trois" in html
+    assert "<details" not in html and "On ne contacte pas ton employeur" in html
     assert "une association, un collectif, un syndicat ou un organisme" in html.lower()
     assert "sans ton accord" in html and "plusieurs jours" in html
     assert "développeur" not in html and "signal.me" not in html
@@ -86,11 +87,14 @@ def test_pause_blocks_already_open_forms_and_hides_signal(client, settings):
     assert not HelpRequestRecord.objects.exists()
 
 
-def test_share_and_checklist_collect_nothing(client):
+def test_share_and_checklist_collect_nothing(client, settings):
+    settings.BOKEBI_PUBLIC_URL = "https://bokebi.example"
     share = client.get("/partager/?source=private")
     assert not share.cookies and b"private" not in share.content
     assert share.content.count(b"<textarea readonly") == 3
-    assert share.content.count(b"https://www.bokebi.fr/") == 5
+    assert b'data-share-url="https://bokebi.example/"' in share.content
+    assert b"https://www.bokebi.fr/" not in share.content
+    assert b">https://bokebi.example/" not in share.content
     assert b'bokebi-qr.svg' in share.content
     checklist = client.get("/faire-le-point/")
     assert checklist.content.count(b"<li>") == 6 and not checklist.cookies

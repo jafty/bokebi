@@ -1,7 +1,6 @@
 {% extends 'base.html' %}
 {% block content %}
   <section class="hero">
-    <p class="location">Toulouse et sa métropole</p>
     <h1>Un souci au travail&nbsp;?</h1>
     <p class="lead">Paie incomplète, pression, horaires qui changent… On t’aide à y voir plus clair et à préparer la suite.</p>
     {% include 'components/cta.html' %}
@@ -9,7 +8,7 @@
   </section>
   <section class="section" id="comment-bokebi-peut-aider">
     <h2>Comment Bokebi peut t’aider</h2>
-    <ol class="help-options">
+    <ul class="help-options">
       <li><h3>Faire le point avec toi</h3>
         <p>Tu peux nous expliquer ce qui se passe, même si tu ne sais pas encore quoi faire. On regarde ensemble ce que tu voudrais changer.</p></li>
       <li><h3>Préparer tes démarches</h3>
@@ -18,7 +17,7 @@
         <p>Une association, un collectif, un syndicat ou un organisme peut parfois t’aider. On peut t’aider à choisir qui contacter et, si tu nous y autorises, écrire à ta place.</p></li>
       <li><h3>En parler avec tes collègues</h3>
         <p>Tu te demandes si d’autres vivent la même chose&nbsp;? On peut préparer une discussion avec toi ou vous aider à vous rencontrer si chaque personne le souhaite.</p></li>
-    </ol>
+    </ul>
   </section>
   <section class="section split">
     <h2>On peut aussi se rencontrer</h2>
@@ -39,38 +38,38 @@
   <section class="section split" id="questions">
     <h2>Questions fréquentes</h2>
     <div class="faq">
-      <details>
-        <summary>Est-ce que mon employeur sera prévenu&nbsp;?</summary>
+      <div>
+        <h3>Est-ce que mon employeur sera prévenu&nbsp;?</h3>
         <p>Non. On ne contacte pas ton employeur à ton sujet sans ton accord. Si une démarche risque de révéler ta situation, on en discute avant de décider quoi faire.</p>
-      </details>
-      <details>
-        <summary>Est-ce que je dois donner le nom de mon entreprise&nbsp;?</summary>
+      </div>
+      <div>
+        <h3>Est-ce que je dois donner le nom de mon entreprise&nbsp;?</h3>
         <p>Non. Tu peux commencer par nous expliquer ce qui se passe sans préciser où tu travailles.</p>
-      </details>
-      <details>
-        <summary>Et si je ne veux pas en parler à mes collègues&nbsp;?</summary>
+      </div>
+      <div>
+        <h3>Et si je ne veux pas en parler à mes collègues&nbsp;?</h3>
         <p>On peut t’aider individuellement. On ne sollicitera pas tes collègues et on n’ira pas devant ton entreprise à propos de ta demande.</p>
-      </details>
-      <details>
-        <summary>On est seulement trois dans mon entreprise. Vous pouvez nous aider&nbsp;?</summary>
+      </div>
+      <div>
+        <h3>On est seulement trois dans mon entreprise. Vous pouvez nous aider&nbsp;?</h3>
         <p>Oui, même si tu es la seule personne à nous écrire. Dans une petite équipe, on prend particulièrement le temps de réfléchir à ce qui pourrait te rendre identifiable.</p>
-      </details>
-      <details>
-        <summary>Pouvez-vous contacter un organisme à ma place&nbsp;?</summary>
+      </div>
+      <div>
+        <h3>Pouvez-vous contacter un organisme à ma place&nbsp;?</h3>
         <p>Oui, si tu le souhaites. On prépare avec toi un résumé des faits. Tu choisis l’association, le collectif, le syndicat ou l’organisme et ce qu’on peut lui dire. Cet accord ne nous autorise ni à te représenter ni à contacter ton employeur.</p>
-      </details>
-      <details>
-        <summary>Pouvez-vous venir rencontrer mes collègues&nbsp;?</summary>
+      </div>
+      <div>
+        <h3>Pouvez-vous venir rencontrer mes collègues&nbsp;?</h3>
         <p>C’est parfois possible à Toulouse et dans les environs. On en discute d’abord avec toi pour voir si c’est utile, autorisé et suffisamment prudent. Même avec ton accord, on peut renoncer si le risque est trop grand.</p>
-      </details>
-      <details>
-        <summary>Est-ce que c’est anonyme&nbsp;?</summary>
+      </div>
+      <div>
+        <h3>Est-ce que c’est anonyme&nbsp;?</h3>
         <p>Pour te répondre par e-mail, on a besoin de ton adresse. Tu n’as pas à donner ton nom. Chez Bokebi, seules les personnes chargées du suivi ont accès aux demandes. <a href="{% url 'information-page' 'privacy' %}">Comment tes données sont protégées</a></p>
-      </details>
-      <details>
-        <summary>Quand vais-je recevoir une réponse&nbsp;?</summary>
+      </div>
+      <div>
+        <h3>Quand vais-je recevoir une réponse&nbsp;?</h3>
         <p>On répond bénévolement, dès que possible. Ça peut prendre plusieurs jours. Bokebi n’est pas un service d’urgence.</p>
-      </details>
+      </div>
     </div>
   </section>
   <section class="section closing">

@@ -15,7 +15,7 @@ Le cœur `domain/` contient le modèle métier, les transitions, les cas d’usa
 
 ## Partage et anciennes données
 
-Toutes les invitations et le QR code local utilisent exactement `https://www.bokebi.fr/`, y compris si la page de partage est ouverte avec des paramètres. Il n’existe ni groupe par entreprise, ni résultat, ni code de rattachement. Le navigateur propose la copie ou le partage natif uniquement sur action explicite. Le texte reste sélectionnable sans JavaScript. Le QR code est statique. Si le domaine change, le régénérer et décoder l’image rendue avant toute impression.
+Les actions de copie et de partage utilisent l’accueil défini par `BOKEBI_PUBLIC_URL`, indépendamment des paramètres de la page visitée. L’adresse s’ajoute lors de la copie. Le QR code imprimable pointe vers `https://www.bokebi.fr/`. Il n’existe ni groupe par entreprise, ni résultat, ni code de rattachement. Le navigateur propose la copie ou le partage natif uniquement sur action explicite. Le texte reste sélectionnable sans JavaScript. Le QR code est statique. Si le domaine change, le régénérer et décoder l’image rendue avant toute impression.
 
 Dans une petite équipe, trois ou cinq réponses ne garantissent pas l’anonymat. Une comparaison de résultats successifs, un motif rare, un lien transmis à la direction ou la connaissance des horaires peuvent suffire. Le nouveau parcours fonctionne dès la première demande. La discussion entre collègues passe par une démarche volontaire et des accords individuels.
 

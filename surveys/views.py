@@ -12,11 +12,10 @@ from domain.use_cases import RequestHelp
 from .forms import HelpForm
 from .session import confirmation, read_help, start_help, valid_confirmation
 
-PUBLIC_HOME = "https://www.bokebi.fr/"
 MESSAGES = (
-    ("Faire connaître Bokebi", "J’ai découvert Bokebi, une initiative gratuite à Toulouse qui aide les gens quand ils ont des problèmes au travail. Je me suis dit que ça pourrait t’intéresser."),
-    ("Ouvrir la discussion", "Je me demandais comment tu vivais les choses au travail en ce moment. J’ai trouvé une initiative qui peut nous aider à faire le point si ça t’intéresse."),
-    ("Proposer d’agir ensemble", "Est-ce que ça te dirait qu’on parle ensemble de nos conditions de travail ? On pourrait aussi rencontrer Bokebi pour voir ce qu’on peut faire."),
+    ("Faire connaître Bokebi", "Tu connais Bokebi ? On peut les contacter gratuitement quand ça coince au travail."),
+    ("Ouvrir la discussion", "Comment ça se passe au travail pour toi en ce moment ? Ça te dirait qu’on en parle ?"),
+    ("Chercher de l’aide ensemble", "Ça te dirait qu’on parle de ce qui se passe au boulot avec Bokebi ?"),
 )
 
 
@@ -38,7 +37,9 @@ def information_page(request, page):
 
 @require_safe
 def share(request):
-    return render(request, "share.html", {"invitations": MESSAGES, "public_home": PUBLIC_HOME})
+    return render(request, "share.html", {
+        "invitations": MESSAGES, "public_home": f"{settings.BOKEBI_PUBLIC_URL}/",
+    })
 
 
 @require_safe

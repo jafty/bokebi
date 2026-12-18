@@ -6,13 +6,9 @@
   <p class="lead" role="status">On a bien reçu ta demande. On te répondra par e-mail dès que possible. Ça peut prendre plusieurs jours.</p>
   <p>Tu n’as rien d’autre à faire pour recevoir de l’aide.</p>
   <p class="secondary">En cas de danger immédiat en France, appelle le <a href="tel:112">112</a>. En cas d’idées suicidaires, appelle le <a href="tel:3114">3114</a>.</p>
-  <section class="section">
-    <h2>Et tes collègues&nbsp;?</h2>
-    <p>Si tu penses que d’autres personnes pourraient avoir besoin d’aide, tu peux leur faire connaître Bokebi.</p>
-    <p>Le lien commun ne contient aucune information sur ta demande. La personne à qui tu l’envoies pourra toutefois voir qui lui a écrit.</p>
-    <p><a class="action" href="{% url 'share' %}">Partager Bokebi</a></p>
-    <p>Tu préfères garder tout ça pour toi&nbsp;? Aucun problème.</p>
+  <div class="section">
+    <p><a class="action" href="{% url 'share' %}">Partager avec un collègue</a></p>
     <a href="{% url 'home' %}">Retour à l’accueil</a>
-  </section>
+  </div>
 </section>
 {% endblock %}
