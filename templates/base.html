@@ -4,27 +4,40 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Bokebi | De l’aide au travail{% endblock %}</title>
+  <title>{% block title %}Bokebi · Entraide au travail à Toulouse{% endblock %}</title>
+  <meta name="description" content="Un souci au travail ? À Toulouse et dans les environs, Bokebi t’aide gratuitement à faire le point et à préparer la suite, en toute confidentialité.">
   <link rel="stylesheet" href="{% static 'css/bokebi.css' %}">
-  <script type="module" src="{% static 'js/bokebi.mjs' %}"></script>
+  {% block scripts %}{% endblock %}
 </head>
 <body>
-  {% block header %}<header class="site-header shell">
-    <a class="wordmark" href="{% url 'home' %}">Bokebi<span class="logo-dot">.</span></a>
-  </header>{% endblock %}
-  <main class="shell">
+  <a class="skip" href="#contenu">Aller au contenu</a>
+  <header class="site-header shell">
+    <a class="wordmark" href="{% url 'home' %}">Bokebi<span>.</span></a>
+    {% if signal_url %}
+      <a class="nav-link" href="{{ signal_url }}" rel="noreferrer noopener">Écrire sur Signal</a>
+    {% elif request.resolver_match.url_name == "share" %}
+      <a class="nav-link" href="{% url 'home' %}">Accueil</a>
+    {% else %}
+      <a class="nav-link" href="{% url 'share' %}">Partager Bokebi</a>
+    {% endif %}
+  </header>
+  <main class="shell" id="contenu">
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer">
     <div class="shell footer-inner">
-      <span>Bokebi<span class="logo-dot">.</span> Initiative indépendante.</span>
+      <div>
+        <a class="wordmark" href="{% url 'home' %}">Bokebi<span>.</span></a>
+        <p>Entraide au travail à Toulouse et dans les environs.</p>
+      </div>
       <nav aria-label="Informations">
-        <a href="{% url 'information-page' 'legal' %}">Mentions légales</a>
-        <a href="{% url 'information-page' 'privacy' %}">Confidentialité</a>
-        <a href="{% url 'information-page' 'ethics' %}">Charte éthique</a>
+        <a href="{% url 'checklist' %}">Faire le point</a>
+        <a href="{% url 'share' %}">Partager Bokebi</a>
         <a href="{% url 'information-page' 'contact' %}">Contact</a>
+        <a href="{% url 'information-page' 'ethics' %}">Nos engagements</a>
+        <a href="{% url 'information-page' 'privacy' %}">Confidentialité</a>
+        <a href="{% url 'information-page' 'legal' %}">Mentions légales</a>
       </nav>
-      <a href="https://www.japhet-stmn.fr" target="_blank" rel="noopener">Conçu par un développeur web indépendant</a>
     </div>
   </footer>
 </body>

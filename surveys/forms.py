@@ -1,70 +1,51 @@
+from itertools import islice
+
 from django import forms
 
-from domain.entities import Ballot, Situation
+from domain.entities import Situation
 
-SITUATIONS = {
-    Situation.OVERTIME: "Mes heures supplémentaires ne sont ni payées ni récupérées.",
-    Situation.SCHEDULE: "Mon planning est modifié au dernier moment ou mes horaires sont abusifs.",
-    Situation.PRESSURE: "Je subis une pression, un manque de respect ou une mise à l’écart.",
-    Situation.HEALTH: "Ma charge de travail pèse sur ma santé physique ou mentale.",
-    Situation.PAY: "Mon salaire ou mon poste est bloqué malgré mes responsabilités.",
-}
+GROUPS = (
+    ("Salaire et horaires", (
+        (Situation.WAGES, "Mon salaire est incomplet, en retard ou impayé."),
+        (Situation.OVERTIME, "Certaines de mes heures ne sont ni payées ni récupérées."),
+        (Situation.SCHEDULE, "Mon planning change au dernier moment."),
+        (Situation.BREAKS, "Je ne peux pas prendre mes pauses normalement."),
+    )),
+    ("Conditions de travail", (
+        (Situation.WORKLOAD, "On manque de personnel ou j’ai trop de travail."),
+        (Situation.PRESSURE, "Je subis des pressions, des humiliations ou un manque de respect."),
+        (Situation.DIFFICULT_TASKS, "On me demande de faire des choses qui me mettent en difficulté."),
+    )),
+    ("Contrat et responsabilités", (
+        (Situation.RESPONSIBILITIES, "J’ai plus de responsabilités sans augmentation de salaire."),
+        (Situation.CONTRACT, "J’ai un problème avec mon contrat ou mon départ."),
+    )),
+    ("Autre situation", (
+        (Situation.OTHER, "C’est autre chose ou j’aimerais simplement en parler."),
+    )),
+)
 
-
-def situation_field():
-    return forms.TypedMultipleChoiceField(
-        choices=SITUATIONS.items(), coerce=Situation, required=False,
-        widget=forms.CheckboxSelectMultiple, label="Coche les situations qui te concernent",
-    )
+SITUATIONS = {key: label for _, choices in GROUPS for key, label in choices}
 
 
 class HelpForm(forms.Form):
-    situations = situation_field()
+    situations = forms.TypedMultipleChoiceField(
+        choices=GROUPS, coerce=Situation, required=False, widget=forms.CheckboxSelectMultiple,
+        error_messages={"invalid_choice": "Choisis une situation de la liste ou laisse les cases vides."},
+    )
     email = forms.EmailField(
-        label="Ton adresse e-mail", help_text="Utilise de préférence ton adresse personnelle.",
-        widget=forms.EmailInput(attrs={"autocomplete": "email"}),
+        max_length=254,
+        label="Ton adresse e-mail",
+        help_text="Privilégie une adresse personnelle à laquelle ton employeur n’a pas accès.",
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "autocapitalize": "none", "spellcheck": "false"}),
+        error_messages={
+            "invalid": "Vérifie ton adresse e-mail.",
+            "required": "Indique ton adresse e-mail pour recevoir une réponse.",
+            "max_length": "Ton adresse e-mail ne doit pas dépasser 254 caractères.",
+        },
     )
 
-
-class BallotForm(forms.Form):
-    situations = situation_field()
-    none_applies = forms.BooleanField(label="Aucune de ces situations ne me concerne", required=False)
-
-    def clean(self):
-        cleaned = super().clean()
-        if "situations" in cleaned:
-            try:
-                cleaned["ballot"] = Ballot(
-                    frozenset(cleaned["situations"]), cleaned["none_applies"],
-                )
-            except ValueError as error:
-                raise forms.ValidationError(str(error)) from error
-        return cleaned
-
-
-class CreateSurveyForm(forms.Form):
-    name = forms.CharField(
-        label="Nom de code (facultatif)", help_text="Ce nom sera visible par tes collègues. Exemple : Équipe framboise.",
-        max_length=200, required=False,
-    )
-    password = forms.CharField(
-        label="Mot de passe (facultatif)", max_length=128, required=False, strip=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-    )
-    include_situations = forms.BooleanField(
-        label="Ajouter mes situations comme première réponse", required=False,
-    )
-
-
-class SurveyPasswordForm(forms.Form):
-    survey_password = forms.CharField(
-        label="Mot de passe", max_length=128, strip=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
-    )
-
-
-class DeleteSurveyForm(forms.Form):
-    deletion_key = forms.CharField(
-        label="Clé de suppression", max_length=128,
-        widget=forms.PasswordInput(attrs={"autocomplete": "off"}),
-    )
+    def situation_groups(self):
+        widgets = iter(self["situations"])
+        for label, choices in GROUPS:
+            yield label, list(islice(widgets, len(choices)))

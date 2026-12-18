@@ -1,58 +1,57 @@
 from django.contrib import admin, messages
-from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import format_html
+from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from domain.entities import HelpStatus
 from domain.use_cases import MaintainHelpRequests
 from surveys.forms import SITUATIONS
-from surveys.gateways import SystemClock
-from surveys.repositories import DjangoSurveyRepository
+
+from .clock import SystemClock
 from .models import HelpRequestRecord
 from .repositories import DjangoHelpRepository, to_request
+
+
+# Enrolment and key rotation are confined to the private console.
+admin.site.unregister(TOTPDevice)
+
 
 @admin.register(HelpRequestRecord)
 class HelpRequestAdmin(admin.ModelAdmin):
     fields = (
-        "email", "submitted_situations", "origin", "group", "created_at", "response_deadline",
+        "email", "submitted_situations", "created_at", "review_date",
         "status", "contacted_at", "closed_at",
     )
     readonly_fields = fields
-    list_display = ("email", "origin", "group", "status", "created_at", "response_deadline")
-    list_filter = ("status", "from_survey")
-    search_fields = ("=survey_id",)
+    list_display = ("email", "status", "created_at", "review_date")
+    list_filter = ("status",)
     actions = ("mark_contacted", "mark_in_progress", "mark_closed")
 
     def has_add_permission(self, request):
         return False
+
+    def has_change_permission(self, request, obj=None):
+        # Only the queue actions may modify a request.
+        return obj is None and super().has_change_permission(request)
 
     def has_delete_permission(self, request, obj=None):
         return False
 
     @admin.display(description="Situations transmises")
     def submitted_situations(self, obj):
-        return " / ".join(SITUATIONS[s] for s in obj.situations) or "Aucune sélection"
+        # Les anciens codes ne sont jamais proposés dans le formulaire actuel.
+        historical = {"pay": "Évolution du poste ou du salaire", "health": "Charge et santé"}
+        return " / ".join(
+            SITUATIONS.get(code, historical.get(code, "Ancienne catégorie")) for code in obj.situations
+        ) or "Aucune sélection"
 
-    @admin.display(description="Origine")
-    def origin(self, obj):
-        return "Depuis un sondage" if obj.from_survey else "Demande initiale"
-
-    @admin.display(description="Sondage")
-    def group(self, obj):
-        survey = DjangoSurveyRepository().get(obj.survey_id)
-        if survey is None and not obj.from_survey:
-            return "Aucun sondage actif"
-        queue = reverse("admin:contacts_helprequestrecord_changelist")
-        label = "Sondage supprimé" if survey is None else f"{survey.name} ({survey.response_count} réponses)"
-        return format_html('<a href="{}?survey_id__exact={}">{}</a>', queue, obj.survey_id, label)
-
-    @admin.display(description="Première réponse avant", ordering="created_at")
-    def response_deadline(self, obj):
-        deadline = to_request(obj).deadline
-        formatted = timezone.localtime(deadline).strftime("%d/%m/%Y %H:%M")
-        if obj.status == HelpStatus.NEW and deadline < timezone.now():
-            return f"{formatted} (en retard)"
-        return formatted
+    @admin.display(description="Revue interne", ordering="created_at")
+    def review_date(self, obj):
+        if obj.status != HelpStatus.NEW:
+            return "—"
+        review = to_request(obj).review_at
+        if review <= timezone.now():
+            return "À revoir"
+        return timezone.localdate(review).strftime("%d/%m/%Y")
 
     def _advance(self, request, queryset, status):
         maintain = MaintainHelpRequests(DjangoHelpRepository(), SystemClock())

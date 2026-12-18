@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Page introuvable | Bokebi{% endblock %}
+{% block content %}
+<section class="prose">
+  <h1>Page introuvable</h1>
+  <p>Le lien est peut-être incomplet ou expiré. Si tu as déjà envoyé ta demande, tu n’as pas besoin de la renvoyer.</p>
+  <a href="{% url 'home' %}">Retour à l’accueil</a>
+</section>
+{% endblock %}

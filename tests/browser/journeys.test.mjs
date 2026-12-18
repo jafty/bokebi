@@ -16,98 +16,142 @@ after(async () => {
   await browser?.close();
 });
 
-test("desktop keyboard help flow, optional poll, undistinguished votes and return by bookmark", async () => {
-  const creator = await browser.newContext({ baseURL, permissions: ["clipboard-read", "clipboard-write"] });
+test("demande au clavier, confirmation privée et copie du lien commun", async (t) => {
+  const context = await browser.newContext({ baseURL, permissions: ["clipboard-read", "clipboard-write"] });
+  t.after(() => context.close());
+  const page = await context.newPage();
   const errors = [];
-  const desktop = await creator.newPage();
-  desktop.on("pageerror", (error) => errors.push(error.message));
-  await desktop.goto("/");
-  await desktop.getByRole("link", { name: "Bokebi.", exact: true }).first().focus();
-  await desktop.keyboard.press("Tab");
-  const helpLink = desktop.getByRole("link", { name: "Recevoir de l’aide", exact: true }).first();
-  assert.equal(await helpLink.evaluate((link) => document.activeElement === link), true);
-  assert.equal(await helpLink.evaluate((link) => getComputedStyle(link).outlineStyle), "solid");
-  await desktop.keyboard.press("Enter");
-  await desktop.waitForURL("**/aide/");
-  assert.match(desktop.url(), /\/aide\/$/);
-  await desktop.getByLabel("Ton adresse e-mail").fill("creator@example.com");
-  await desktop.getByRole("button", { name: "Envoyer ma demande" }).click();
-  await desktop.getByRole("link", { name: "Partager avec tes collègues" }).click();
-  await desktop.getByLabel("Nom de code").fill("Équipe framboise");
-  await desktop.getByRole("button", { name: "Créer le lien de partage" }).click();
+  const external = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("request", (req) => {
+    if (new URL(req.url()).origin !== new URL(baseURL).origin) external.push(req.url());
+  });
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator(":focus").textContent(), "Aller au contenu");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  const help = page.locator(".hero").getByRole("link", { name: "Recevoir de l’aide", exact: true });
+  assert.equal(await help.evaluate((link) => document.activeElement === link), true);
+  assert.equal(await help.evaluate((link) => getComputedStyle(link).outlineStyle), "solid");
+  await page.keyboard.press("Enter");
+  await page.waitForURL("**/aide/");
+  await page.getByRole("checkbox", { name: /planning/ }).check();
+  await page.getByRole("checkbox", { name: /contrat/ }).check();
+  await page.getByLabel("Ton adresse e-mail").fill("reader@example.com");
+  await page.getByRole("button", { name: "Envoyer ma demande" }).click();
+  await page.waitForURL("**/confirmation/");
+  const receipt = page.url();
+  assert.doesNotMatch(await page.locator("body").innerText(), /reader@example.com|planning|contrat/);
+  const stranger = await browser.newPage();
+  t.after(() => stranger.close());
+  assert.equal((await stranger.goto(receipt)).status(), 404);
 
-  const pollURL = await desktop.getByLabel("Lien du sondage").inputValue();
-  assert.match(pollURL, /\/s\/[a-f0-9]{32}\/$/);
-  assert.equal(await desktop.getByText("Partager sur WhatsApp", { exact: true }).isVisible(), false);
-  await desktop.getByRole("button", { name: "Copier le lien" }).click();
-  await desktop.getByText("Lien copié.", { exact: true }).waitFor();
-  assert.equal(await desktop.getByRole("status").textContent(), "Lien copié.");
-  assert.equal(await desktop.evaluate(() => navigator.clipboard.readText()), pollURL);
-  const resultsPath = await desktop.getByRole("link", { name: "Voir les résultats" }).getAttribute("href");
-  assert.match(resultsPath, /\/results\/$/);
-
-  for (let count = 1; count <= 3; count += 1) {
-    const visitor = await browser.newContext({ baseURL, javaScriptEnabled: count !== 1 });
-    const page = await visitor.newPage();
-    await page.goto(pollURL);
-    assert.equal(await page.locator('input[type="email"]').count(), 0);
-    const none = page.getByLabel("Aucune de ces situations ne me concerne");
-    if (count === 2) {
-      const choice = page.getByLabel("Mes heures supplémentaires");
-      await choice.check();
-      await none.check();
-      assert.equal(await choice.isChecked(), false);
-      await choice.check();
-      assert.equal(await none.isChecked(), false);
-    } else {
-      await none.check();
-    }
-    await page.getByRole("button", { name: "Envoyer mes réponses" }).click();
-    await page.waitForURL(`**${resultsPath}`);
-    assert.equal(await page.locator("meter").count(), count === 3 ? 5 : 0);
-    if (count === 1) {
-      assert.equal(await page.getByLabel("Lien du sondage").inputValue(), pollURL);
-      await page.getByRole("link", { name: "Recevoir de l’aide" }).click();
-      await page.getByLabel("Ton adresse e-mail").fill("colleague@example.com");
-      await page.getByRole("button", { name: "Envoyer ma demande" }).click();
-      await page.getByRole("link", { name: "Retourner aux résultats" }).click();
-      await page.waitForURL(`**${resultsPath}`);
-      assert.match(page.url(), /\/results\/$/);
-    }
-    await visitor.close();
+  await page.locator("main").getByRole("link", { name: "Partager Bokebi" }).click();
+  await page.waitForURL(new URL("/partager/", baseURL).href);
+  assert.equal(await page.evaluate(() => document.referrer), "");
+  for (const group of await page.locator("[data-copy-group]").all()) {
+    await group.getByRole("button").click();
+    await group.getByText("Message copié.").waitFor();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    assert.equal(copied, await group.locator("textarea").inputValue());
+    assert.ok(copied.endsWith("\n\nhttps://www.bokebi.fr/"));
+    assert.doesNotMatch(copied, /reader@example.com|confirmation|planning|contrat/);
   }
-  await desktop.goto(resultsPath);
-  assert.equal(await desktop.locator("meter").count(), 5);
+  assert.ok(await page.locator(".qr img").evaluate((img) => img.complete && img.naturalWidth > 0));
   assert.deepEqual(errors, []);
-  await creator.close();
+  assert.deepEqual(external, []);
 });
 
-test("smartphone exposes an editable WhatsApp draft and preserves a usable narrow layout", async () => {
-  const mobile = await browser.newContext({ ...phone, baseURL });
-  const page = await mobile.newPage();
+test("sur téléphone, l’adresse seule suffit même sans JavaScript", async (t) => {
+  const page = await browser.newPage({ ...phone, baseURL, javaScriptEnabled: false });
+  t.after(() => page.close());
   await page.goto("/aide/");
+  const fields = page.getByRole("checkbox");
+  assert.equal(await fields.count(), 10);
+  assert.equal(await page.locator("input:checked").count(), 0);
+  await page.getByRole("link", { name: /laisser seulement/ }).click();
   await page.getByLabel("Ton adresse e-mail").fill("mobile@example.com");
   await page.getByRole("button", { name: "Envoyer ma demande" }).click();
-  await page.getByRole("link", { name: "Partager avec tes collègues" }).click();
-  await page.getByRole("button", { name: "Créer le lien de partage" }).click();
-  const share = page.getByRole("link", { name: "Partager sur WhatsApp" });
-  assert.equal(await share.isVisible(), true);
-  const draft = new URL(await share.getAttribute("href"));
-  const pollURL = await page.getByLabel("Lien du sondage").inputValue();
-  assert.equal(draft.origin, "https://wa.me");
-  assert.equal(draft.searchParams.get("text"), `Salut ! Voici un petit sondage sur nos conditions de travail. Si tu veux y répondre : ${pollURL}`);
-  await page.setViewportSize({ width: 842, height: 390 });
-  assert.equal(await share.isVisible(), true);
-  await page.setViewportSize({ width: 320, height: 650 });
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-  const input = page.getByLabel("Lien du sondage");
-  assert.equal(await input.evaluate((field) => getComputedStyle(field).borderRadius), "0px");
-  const copy = page.getByRole("button", { name: "Copier le lien" });
-  assert.equal(await copy.evaluate((button) => getComputedStyle(button).backgroundColor), "rgba(0, 0, 0, 0)");
-  const desktop = await browser.newContext({ baseURL, viewport: { width: 390, height: 650 } });
-  const narrowDesktop = await desktop.newPage();
-  await narrowDesktop.goto(`${pollURL}results/`);
-  assert.equal(await narrowDesktop.getByText("Partager sur WhatsApp", { exact: true }).isVisible(), false);
-  await desktop.close();
-  await mobile.close();
+  await page.waitForURL("**/confirmation/");
+  assert.match(await page.locator("main").innerText(), /rien d’autre à faire/);
+  await page.goto("/partager/");
+  assert.equal(await page.locator("button:visible").count(), 0);
+  assert.equal(await page.locator("textarea:visible").count(), 3);
+  assert.equal(await page.locator("[data-home]").getAttribute("href"), "https://www.bokebi.fr/");
+  await page.goto("/faire-le-point/");
+  assert.equal(await page.locator("main li").count(), 6);
+  assert.equal(await page.locator("form").count(), 0);
+});
+
+test("le partage natif transmet uniquement l’accueil après un geste volontaire", async (t) => {
+  const page = await browser.newPage({ ...phone, baseURL });
+  t.after(() => page.close());
+  await page.addInitScript(() => {
+    window.shared = [];
+    Object.defineProperty(navigator, "share", { value: async (data) => window.shared.push(data) });
+  });
+  await page.goto("/partager/?test=secret");
+  assert.deepEqual(await page.evaluate(() => window.shared), []);
+  await page.getByRole("button", { name: "Partager le lien" }).click();
+  assert.deepEqual(await page.evaluate(() => window.shared), [{ title: "Bokebi", url: "https://www.bokebi.fr/" }]);
+});
+
+test("premier écran lisible, aucun débordement à partir de 320 px", async (t) => {
+  const page = await browser.newPage({ baseURL });
+  t.after(() => page.close());
+  for (const width of [320, 360, 390, 430, 768, 1280]) {
+    const height = width < 360 ? 568 : 640;
+    await page.setViewportSize({ width, height });
+    for (const route of ["/", "/aide/", "/partager/", "/faire-le-point/", "/informations/privacy/",
+      "/informations/legal/", "/informations/contact/", "/informations/ethics/", "/s/old/results/"]) {
+      const res = await page.goto(route);
+      assert.equal(res.status(), route.startsWith("/s/") ? 410 : 200);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        route + " à " + width + " px");
+      assert.equal(await page.locator("h1").count(), 1);
+      assert.equal(await page.locator("svg").count(), 0);
+      if (route === "/") {
+        assert.equal(await page.locator(".hero a").count(), 1);
+        const box = await page.locator(".hero .assurance").boundingBox();
+        assert.ok(box.y + box.height <= height);
+        await page.locator("summary").first().click();
+        assert.ok(await page.locator("details").first().locator("p").isVisible());
+      }
+    }
+  }
+});
+
+test("l’accueil s’adapte à la hauteur visible, y compris après rotation", async (t) => {
+  const page = await browser.newPage({ baseURL });
+  t.after(() => page.close());
+  await page.goto("/");
+  for (const [width, height] of [
+    [320, 480], [320, 568], [568, 320], [360, 640], [640, 360], [375, 667], [667, 375],
+    [390, 844], [844, 390], [430, 932], [932, 430], [768, 1024], [1024, 500],
+    [1280, 600], [1366, 768], [1440, 900], [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const dimensions = width + " × " + height;
+    const boxes = await page.locator(".site-header, .hero > *, .hero + .section").evaluateAll(
+      (nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON())
+    );
+    const section = boxes.pop();
+    let previousBottom = 0;
+    for (const box of boxes) {
+      assert.ok(box.top >= previousBottom && box.bottom <= height, dimensions);
+      assert.ok(box.left >= 0 && box.right <= width, dimensions);
+      previousBottom = box.bottom;
+    }
+    assert.ok(Math.abs(section.top - height) <= 1, dimensions);
+    assert.ok((await page.locator(".hero .primary").boundingBox()).height >= 44, dimensions);
+  }
+
+  // Text enlargement must allow a taller hero rather than cutting off the action.
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = "150%"; });
+  const action = page.locator(".hero .primary");
+  await action.scrollIntoViewIfNeeded();
+  await action.click();
+  await page.waitForURL("**/aide/");
 });

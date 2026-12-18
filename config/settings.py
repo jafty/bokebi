@@ -12,7 +12,9 @@ DEBUG = os.getenv("DEBUG", "0") == "1"
 ALLOWED_HOSTS = [host for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host]
 CSRF_TRUSTED_ORIGINS = [url for url in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if url]
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "config.admin.BokebiAdminConfig",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.messages",
@@ -23,11 +25,14 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "config.privacy.PublicHeaders",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
 ]
 ROOT_URLCONF = "config.urls"
@@ -37,6 +42,7 @@ TEMPLATES = [{
     "APP_DIRS": True,
     "OPTIONS": {"context_processors": [
         "django.template.context_processors.request",
+        "config.privacy.public_options",
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
     ]},
@@ -75,3 +81,34 @@ LANGUAGE_CODE = "fr-fr"
 TIME_ZONE = "Europe/Paris"
 SECURE_REFERRER_POLICY = "same-origin"
 BOKEBI_PUBLIC_URL = os.getenv("BOKEBI_PUBLIC_URL", "https://www.bokebi.fr").rstrip("/")
+BOKEBI_SIGNAL_URL = os.getenv("BOKEBI_SIGNAL_URL", "").strip()
+BOKEBI_PAUSED = os.getenv("BOKEBI_PAUSED") == "1"
+BOKEBI_DEFER_NOTIFICATIONS = os.getenv("BOKEBI_DEFER_NOTIFICATIONS") == "1"
+BOKEBI_CONTROLLER = os.getenv("BOKEBI_CONTROLLER", "").strip()
+BOKEBI_HOSTING_INFO = os.getenv("BOKEBI_HOSTING_INFO", "").strip()
+BOKEBI_RETENTION_INFO = os.getenv("BOKEBI_RETENTION_INFO", "").strip()
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": f"django.contrib.auth.password_validation.{validator}"}
+    for validator in (
+        "UserAttributeSimilarityValidator", "MinimumLengthValidator",
+        "CommonPasswordValidator", "NumericPasswordValidator",
+    )
+]
+OTP_TOTP_ISSUER = "Bokebi"
+OTP_ADMIN_HIDE_SENSITIVE_DATA = True
+SESSION_COOKIE_AGE = 3600
+CSRF_COOKIE_AGE = 3600
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SECURE_SSL_REDIRECT = os.getenv("BOKEBI_HTTPS", "0") == "1"
+SECURE_HSTS_SECONDS = 31536000 if SECURE_SSL_REDIRECT else 0
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"safe": {"()": "config.privacy.SafeRequestFormatter"}},
+    "handlers": {"safe": {"class": "logging.StreamHandler", "formatter": "safe"}},
+    "loggers": {
+        name: {"handlers": ["safe"], "level": "WARNING", "propagate": False}
+        for name in ("django", "django.server", "django.request", "django.security")
+    },
+}

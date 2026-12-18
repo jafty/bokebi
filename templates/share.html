@@ -1,0 +1,37 @@
+{% extends 'base.html' %}{% load static %}
+{% block title %}Partager Bokebi | Bokebi{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'js/bokebi.mjs' %}"></script>{% endblock %}
+{% block content %}
+<article class="prose">
+  <h1>Partager Bokebi</h1>
+  <p class="lead">Tu veux faire connaître Bokebi à quelqu’un&nbsp;? Tout le monde partage le même lien, sans information sur ta demande.</p>
+  <p>Ton destinataire pourra voir qui lui écrit et transmettre ton message. Si tu préfères rester discret, tu peux aussi ne rien partager.</p>
+  <div class="share-links" data-share>
+    <a href="{{ public_home }}" data-home>{{ public_home }}</a>
+    <button class="action" type="button" data-native hidden>Partager le lien</button>
+    <span role="status"></span>
+  </div>
+  <section class="section">
+    <h2>Choisis un message</h2>
+    <p>Tu peux modifier le texte dans ta messagerie avant de l’envoyer. Rien ne part automatiquement.</p>
+    {% for label, message in invitations %}
+      <div class="invitation" data-copy-group>
+        <h3 id="title-{{ forloop.counter }}">{{ label }}</h3>
+        <textarea readonly rows="5" aria-labelledby="title-{{ forloop.counter }}" id="message-{{ forloop.counter }}">{{ message }}
+
+{{ public_home }}</textarea>
+        <button class="action" type="button" data-copy hidden aria-describedby="title-{{ forloop.counter }}">Copier le message</button>
+        <span role="status"></span>
+      </div>
+    {% endfor %}
+  </section>
+  <section class="section qr">
+    <div>
+      <h2>Montrer le QR code</h2>
+      <p>La personne peut le scanner avec son téléphone pour ouvrir l’accueil de Bokebi.</p>
+      <a href="{% static 'bokebi-qr.svg' %}" download="bokebi.svg">Télécharger le QR code</a>
+    </div>
+    <img src="{% static 'bokebi-qr.svg' %}" width="198" height="198" alt="QR code vers www.bokebi.fr">
+  </section>
+</article>
+{% endblock %}

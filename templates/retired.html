@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Sondages fermés | Bokebi{% endblock %}
+{% block content %}
+<section class="prose">
+  <h1>Les sondages sont fermés</h1>
+  <p class="lead">Tu peux toujours nous parler de tes conditions de travail, à ton rythme, même dans une toute petite équipe.</p>
+  {% include 'components/cta.html' %}
+  <p><a href="{% url 'share' %}">Faire connaître Bokebi</a></p>
+</section>
+{% endblock %}

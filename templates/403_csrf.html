@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Envoi interrompu | Bokebi{% endblock %}
+{% block content %}
+<section class="prose">
+  <h1>L’envoi n’a pas abouti</h1>
+  <p>La page est peut-être restée ouverte trop longtemps. Vérifie que ton navigateur accepte les cookies de Bokebi, puis ouvre à nouveau le formulaire.</p>
+  {% if request.path == '/aide/' and not paused %}
+    <a class="action" href="{% url 'request-help' %}">Revenir au formulaire</a>
+  {% else %}
+    <a href="{% url 'home' %}">Retour à l’accueil</a>
+  {% endif %}
+</section>
+{% endblock %}

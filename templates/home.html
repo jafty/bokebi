@@ -1,45 +1,81 @@
 {% extends 'base.html' %}
-{% block header %}
-<div class="home-intro shell">
-  <header class="site-header">
-    <a class="wordmark" href="{% url 'home' %}">Bokebi<span class="logo-dot">.</span></a>
-    <a class="nav-secondary" href="#comment-bokebi-peut-aider">Comment Bokebi peut t’aider</a>
-  </header>
-<section class="hero prose">
-  <h1>Tu subis des injustices au travail&nbsp;?</h1>
-  <p class="lead">Heures sup impayées, planning, pression… Explique-nous ce qui se passe en quelques clics. Une personne de Bokebi te répond par e-mail sous 24&nbsp;h pour faire le point et t’aider à voir ce que tu peux faire.</p>
-  <p><a class="action" href="{% url 'request-help' %}">Recevoir de l’aide</a></p>
-  <p class="secondary">Gratuit. Aucun compte à créer. Rien à rédiger.</p>
-  <p>Tu ne sais pas si ta situation est normale&nbsp;? Tu peux quand même nous en parler.</p>
-</section>
-</div>
-{% endblock %}
 {% block content %}
-<section class="section" id="comment-bokebi-peut-aider">
-  <h2>Comment Bokebi peut t’aider</h2>
-  <div class="help-options">
-    <section>
-      <h3>Faire le point avec toi</h3>
-      <p>Une personne de Bokebi te répond par e-mail pour comprendre ce que tu vis et voir avec toi quelles démarches sont possibles.</p>
-    </section>
-    <section>
-      <h3>T’orienter vers un relais</h3>
-      <p>Si tu le souhaites, on peut t’orienter vers une permanence juridique, une association ou un syndicat.</p>
-    </section>
-    <section>
-      <h3>En parler avec tes collègues</h3>
-      <p>Après ta demande, tu peux partager un court sondage à ton équipe pour voir quelles difficultés vous rencontrez et décider ensemble de la suite.</p>
-    </section>
-  </div>
-</section>
-<section class="section prose">
-  <h2>Ta demande reste confidentielle</h2>
-  <p>L’équipe Bokebi reçoit ton adresse e-mail et les situations que tu lui transmets pour pouvoir te répondre. Ta demande n’apparaît ni dans le questionnaire partagé ni dans ses résultats.</p>
-  <p><a href="{% url 'information-page' 'privacy' %}">En savoir plus sur la confidentialité</a></p>
-</section>
-<section class="section prose">
-  <h2>Tu ne sais pas par où commencer&nbsp;?</h2>
-  <p>Tu peux demander un premier échange, même si aucune case ne correspond à ta situation.</p>
-  <p><a class="action" href="{% url 'request-help' %}">Recevoir de l’aide</a></p>
-</section>
+  <section class="hero">
+    <p class="location">Toulouse et sa métropole</p>
+    <h1>Un souci au travail&nbsp;?</h1>
+    <p class="lead">Paie incomplète, pression, horaires qui changent… On t’aide à y voir plus clair et à préparer la suite.</p>
+    {% include 'components/cta.html' %}
+    {% if not paused %}<p class="secondary assurance">Gratuit et confidentiel. Rien à rédiger.</p>{% endif %}
+  </section>
+  <section class="section" id="comment-bokebi-peut-aider">
+    <h2>Comment Bokebi peut t’aider</h2>
+    <ol class="help-options">
+      <li><h3>Faire le point avec toi</h3>
+        <p>Tu peux nous expliquer ce qui se passe, même si tu ne sais pas encore quoi faire. On regarde ensemble ce que tu voudrais changer.</p></li>
+      <li><h3>Préparer tes démarches</h3>
+        <p>On peut t’aider à reprendre les faits dans l’ordre, repérer les documents utiles et préparer un message ou les questions à poser.</p></li>
+      <li><h3>Trouver les bonnes personnes</h3>
+        <p>Une association, un collectif, un syndicat ou un organisme peut parfois t’aider. On peut t’aider à choisir qui contacter et, si tu nous y autorises, écrire à ta place.</p></li>
+      <li><h3>En parler avec tes collègues</h3>
+        <p>Tu te demandes si d’autres vivent la même chose&nbsp;? On peut préparer une discussion avec toi ou vous aider à vous rencontrer si chaque personne le souhaite.</p></li>
+    </ol>
+  </section>
+  <section class="section split">
+    <h2>On peut aussi se rencontrer</h2>
+    <div>
+      <p>Si tu travailles à Toulouse ou dans les environs, on peut chercher ensemble un moment et un lieu où tu te sens à l’aise, selon nos disponibilités.</p>
+      <p>À ta demande, on peut aussi envisager d’aller à la rencontre de tes collègues ou de faire circuler des informations utiles. On vérifie d’abord ce qui est possible et on évalue les risques avec toi.</p>
+    </div>
+  </section>
+  <section class="section split">
+    <h2>Qui est derrière Bokebi&nbsp;?</h2>
+    <div>
+      <p>Bokebi est une initiative indépendante d’entraide entre travailleurs à Toulouse. Les bénévoles qui suivent les demandes te répondent par e-mail. On ne contacte personne à ton sujet sans ton accord.</p>
+      <p>Nos engagements syndicaux sont personnels. Bokebi ne représente aucun syndicat. Tu peux nous contacter sans adhérer à un syndicat.</p>
+      <p>On n’est pas un cabinet d’avocats. Si ta situation demande une expertise juridique, on peut t’aider à trouver les bonnes personnes.</p>
+      <a href="{% url 'information-page' 'ethics' %}">Lire nos engagements</a>
+    </div>
+  </section>
+  <section class="section split" id="questions">
+    <h2>Questions fréquentes</h2>
+    <div class="faq">
+      <details>
+        <summary>Est-ce que mon employeur sera prévenu&nbsp;?</summary>
+        <p>Non. On ne contacte pas ton employeur à ton sujet sans ton accord. Si une démarche risque de révéler ta situation, on en discute avant de décider quoi faire.</p>
+      </details>
+      <details>
+        <summary>Est-ce que je dois donner le nom de mon entreprise&nbsp;?</summary>
+        <p>Non. Tu peux commencer par nous expliquer ce qui se passe sans préciser où tu travailles.</p>
+      </details>
+      <details>
+        <summary>Et si je ne veux pas en parler à mes collègues&nbsp;?</summary>
+        <p>On peut t’aider individuellement. On ne sollicitera pas tes collègues et on n’ira pas devant ton entreprise à propos de ta demande.</p>
+      </details>
+      <details>
+        <summary>On est seulement trois dans mon entreprise. Vous pouvez nous aider&nbsp;?</summary>
+        <p>Oui, même si tu es la seule personne à nous écrire. Dans une petite équipe, on prend particulièrement le temps de réfléchir à ce qui pourrait te rendre identifiable.</p>
+      </details>
+      <details>
+        <summary>Pouvez-vous contacter un organisme à ma place&nbsp;?</summary>
+        <p>Oui, si tu le souhaites. On prépare avec toi un résumé des faits. Tu choisis l’association, le collectif, le syndicat ou l’organisme et ce qu’on peut lui dire. Cet accord ne nous autorise ni à te représenter ni à contacter ton employeur.</p>
+      </details>
+      <details>
+        <summary>Pouvez-vous venir rencontrer mes collègues&nbsp;?</summary>
+        <p>C’est parfois possible à Toulouse et dans les environs. On en discute d’abord avec toi pour voir si c’est utile, autorisé et suffisamment prudent. Même avec ton accord, on peut renoncer si le risque est trop grand.</p>
+      </details>
+      <details>
+        <summary>Est-ce que c’est anonyme&nbsp;?</summary>
+        <p>Pour te répondre par e-mail, on a besoin de ton adresse. Tu n’as pas à donner ton nom. Chez Bokebi, seules les personnes chargées du suivi ont accès aux demandes. <a href="{% url 'information-page' 'privacy' %}">Comment tes données sont protégées</a></p>
+      </details>
+      <details>
+        <summary>Quand vais-je recevoir une réponse&nbsp;?</summary>
+        <p>On répond bénévolement, dès que possible. Ça peut prendre plusieurs jours. Bokebi n’est pas un service d’urgence.</p>
+      </details>
+    </div>
+  </section>
+  <section class="section closing">
+    <h2>C’est toi qui décides</h2>
+    <p>Tu peux simplement poser une question, demander un coup de main ou envisager une démarche avec d’autres. Tu restes libre de t’arrêter à tout moment.</p>
+    {% include 'components/cta.html' %}
+  </section>
 {% endblock %}

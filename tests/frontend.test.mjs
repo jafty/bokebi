@@ -1,76 +1,75 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-const queries = [];
-globalThis.document = { querySelectorAll(selector) { queries.push(selector); return []; } };
-const { enhanceBallots, enhanceSharing } = await import("../static/js/bokebi.mjs");
+
+globalThis.document = { querySelectorAll: () => [] };
+const { enhanceSharing } = await import("../static/js/bokebi.mjs");
 delete globalThis.document;
 
-function control(properties = {}) {
-  const callbacks = new Map();
-  return {
-    ...properties,
+function sharing(platform) {
+  const button = () => ({
+    hidden: true,
     addEventListener(event, callback) {
-      callbacks.set(event, callback);
+      assert.equal(event, "click");
+      this.click = callback;
     },
-    emit(event) {
-      return callbacks.get(event)();
-    },
-  };
-}
-
-function copyGroup() {
-  const button = control({ hidden: true });
-  const input = {
-    value: "https://bokebi.example/s/opaque/",
+  });
+  const copy = button();
+  const native = button();
+  const copyStatus = {};
+  const shareStatus = {};
+  const message = {
+    value: "Bonjour !\n\nhttps://www.bokebi.fr/",
     focus() { this.focused = true; },
     select() { this.selected = true; },
   };
-  const status = {};
-  const children = { "[data-copy]": button, input, "[data-copy-status]": status };
-  return { button, input, status, querySelector: (selector) => children[selector] };
+  const group = (elements) => ({ querySelector: (key) => elements[key] });
+  const root = {
+    querySelectorAll: () => [group({ "[data-copy]": copy, textarea: message, '[role="status"]': copyStatus })],
+    querySelector: () => group({
+      "[data-native]": native,
+      '[role="status"]': shareStatus,
+      "[data-home]": { href: "https://www.bokebi.fr/" },
+    }),
+  };
+  enhanceSharing(root, platform);
+  return { copy, native, message, copyStatus, shareStatus };
 }
 
-test("clipboard controls copy the visible link and announce success", async () => {
-  const group = copyGroup();
-  const copied = [];
-  enhanceSharing([group], { writeText: async (text) => copied.push(text) });
-  assert.equal(group.button.hidden, false);
-  await group.button.emit("click");
-  assert.deepEqual(copied, [group.input.value]);
-  assert.equal(group.status.textContent, "Lien copié.");
+test("la copie utilise le texte de la zone choisie", async () => {
+  const texts = [];
+  const { copy, message, copyStatus, native } = sharing({ clipboard: { writeText: (s) => texts.push(s) } });
+  assert.equal(native.hidden, true);
+  assert.equal(copy.hidden, false);
+  assert.deepEqual(texts, []);
+  await copy.click();
+  assert.deepEqual(texts, [message.value]);
+  assert.equal(copyStatus.textContent, "Message copié.");
 });
 
-test("clipboard failure or absence selects the link for manual copy", async () => {
-  const denied = { writeText: async () => { throw new Error("Denied"); } };
-  for (const clipboard of [denied, undefined]) {
-    const group = copyGroup();
-    enhanceSharing([group], clipboard);
-    await group.button.emit("click");
-    assert.equal(group.input.focused, true);
-    assert.equal(group.input.selected, true);
-    assert.match(group.status.textContent, /copier manuellement/);
-  }
+test("sans presse-papiers, on peut copier la sélection manuellement", async () => {
+  const { copy, message, copyStatus } = sharing({});
+  await copy.click();
+  assert.equal(message.focused, true);
+  assert.equal(message.selected, true);
+  assert.match(copyStatus.textContent, /manuellement/);
 });
 
-test("the none option and situations are exclusive in both directions", () => {
-  const none = control({ checked: false });
-  const first = control({ checked: true });
-  const second = control({ checked: true });
-  enhanceBallots([{ querySelector: () => none, querySelectorAll: () => [first, second] }]);
-
-  none.emit("change");
-  assert.equal(first.checked, true);
-  none.checked = true;
-  none.emit("change");
-  assert.equal(first.checked, false);
-  assert.equal(second.checked, false);
-  second.emit("change");
-  assert.equal(none.checked, true);
-  second.checked = true;
-  second.emit("change");
-  assert.equal(none.checked, false);
+test("seuls le titre et le lien commun passent au partage natif", async () => {
+  const calls = [];
+  const { native, shareStatus } = sharing({ share: (data) => calls.push(data) });
+  assert.equal(native.hidden, false);
+  assert.deepEqual(calls, []);
+  await native.click();
+  assert.deepEqual(calls, [{ title: "Bokebi", url: "https://www.bokebi.fr/" }]);
+  assert.equal(shareStatus.textContent, "");
 });
 
-test("the entry module initializes only the two public enhancements", () => {
-  assert.deepEqual(queries, ["[data-ballot]", "[data-copy-group]"]);
+test("une annulation reste silencieuse, un échec propose la copie", async () => {
+  let name = "NotAllowedError";
+  const { native, shareStatus } = sharing({ share: () => Promise.reject({ name }) });
+  await native.click();
+  assert.match(shareStatus.textContent, /copier le lien/);
+  name = "AbortError";
+  await native.click();
+  assert.equal(shareStatus.textContent, "");
 });

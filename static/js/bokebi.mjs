@@ -1,42 +1,37 @@
-export function enhanceSharing(groups, clipboard) {
-  for (const group of groups) {
+export function enhanceSharing(root, platform) {
+  for (const group of root.querySelectorAll("[data-copy-group]")) {
     const button = group.querySelector("[data-copy]");
-    const input = group.querySelector("input");
-    const status = group.querySelector("[data-copy-status]");
+    const message = group.querySelector("textarea");
+    const status = group.querySelector('[role="status"]');
     button.hidden = false;
     button.addEventListener("click", async () => {
       try {
-        await clipboard.writeText(input.value);
-        status.textContent = "Lien copié.";
+        await platform.clipboard.writeText(message.value);
+        status.textContent = "Message copié.";
       } catch {
-        input.focus();
-        input.select();
-        status.textContent = "Le lien est sélectionné. Tu peux le copier manuellement.";
+        message.focus();
+        message.select();
+        status.textContent = "Le texte est sélectionné. Copie-le manuellement.";
+      }
+    });
+  }
+
+  if (typeof platform.share === "function") {
+    const group = root.querySelector("[data-share]");
+    const button = group.querySelector("[data-native]");
+    const status = group.querySelector('[role="status"]');
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      status.textContent = "";
+      try {
+        await platform.share({ title: "Bokebi", url: group.querySelector("[data-home]").href });
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          status.textContent = "Le partage est indisponible. Tu peux copier le lien.";
+        }
       }
     });
   }
 }
 
-export function enhanceBallots(ballots) {
-  for (const ballot of ballots) {
-    const none = ballot.querySelector('[name="none_applies"]');
-    const choices = ballot.querySelectorAll('[name="situations"]');
-    none.addEventListener("change", () => {
-      if (none.checked) {
-        for (const choice of choices) {
-          choice.checked = false;
-        }
-      }
-    });
-    for (const choice of choices) {
-      choice.addEventListener("change", () => {
-        if (choice.checked) {
-          none.checked = false;
-        }
-      });
-    }
-  }
-}
-
-enhanceBallots(document.querySelectorAll("[data-ballot]"));
-enhanceSharing(document.querySelectorAll("[data-copy-group]"), navigator.clipboard);
+enhanceSharing(document, navigator);

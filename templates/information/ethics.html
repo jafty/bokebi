@@ -1,0 +1,12 @@
+{% extends 'information_page.html' %}
+{% block article %}
+  <p class="lead">Tu peux venir nous parler seul ou envisager une démarche à plusieurs. L’aide est gratuite et tu décides de la suite.</p>
+  <h2>Une initiative indépendante</h2>
+  <p>On t’aide à préparer tes questions et à trouver les bons interlocuteurs. Les bénévoles qui s’engagent dans un syndicat le font à titre personnel. Bokebi ne représente aucun syndicat et ne fournit pas de consultation juridique professionnelle.</p>
+  <h2>Ton accord à chaque étape</h2>
+  <p>Avant de parler de ta situation à une association, un collectif, un syndicat ou un organisme, on décide ensemble de la personne à contacter, du but de l’échange et des informations à communiquer. Tu peux changer d’avis avant l’envoi. Rien de cela ne donne mandat pour te représenter ou contacter ton employeur.</p>
+  <h2>La discrétion pour chaque personne</h2>
+  <p>On ne révèle pas qui nous a écrit. On ne présente des collègues les uns aux autres qu’après avoir obtenu l’accord de chaque personne sur les échanges et les coordonnées à partager.</p>
+  <p>Une action sur place peut attirer l’attention. On peut y renoncer si elle risque de t’exposer. Tu peux toujours choisir de poursuivre les échanges individuellement.</p>
+  <a href="{% url 'information-page' 'privacy' %}">Tes données et tes droits</a>
+{% endblock %}

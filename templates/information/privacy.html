@@ -1,0 +1,25 @@
+{% extends 'information_page.html' %}
+{% block article %}
+  <p class="lead">Tu peux consulter ce site sans créer de compte. Si tu demandes de l’aide, ton adresse e-mail peut t’identifier. On traite ta demande de façon confidentielle.</p>
+  <h2>Qui reçoit ta demande&nbsp;?</h2>
+  <p>{% if controller %}Le responsable du traitement est {{ controller }}.{% else %}Le particulier qui édite Bokebi est responsable du traitement.{% endif %} Tu peux le joindre à <a href="mailto:entraide@bokebi.fr">entraide@bokebi.fr</a>.</p>
+  <p>Chez Bokebi, seules les personnes habilitées à assurer le suivi accèdent aux demandes. Participer aux rencontres de quartier ne donne pas accès aux dossiers.</p>
+  <h2>Ce qu’on utilise pour te répondre</h2>
+  <p>Avec ton accord, on utilise ton adresse e-mail et les situations que tu choisis pour te répondre et suivre nos échanges. Seule l’adresse e-mail est nécessaire dans le formulaire. Sans elle, on ne peut pas t’envoyer de réponse. On garde aussi les dates et l’état du suivi.</p>
+  <p>Évite de nous envoyer des documents, des informations médicales, des noms de collègues ou des renseignements sur une éventuelle adhésion syndicale.</p>
+  <p>Pour une mise en relation, on te demande un accord distinct sur le destinataire et ce qu’on peut lui dire. Tu peux le retirer avant la transmission. On ne peut pas annuler un message déjà reçu.</p>
+  <h2>Quand tu partages Bokebi</h2>
+  <p>Le lien et le QR code sont les mêmes pour tout le monde. Ils ne permettent pas de relier ta demande à celle d’un collègue. Selon le moyen d’envoi, la personne pourra reconnaître ton compte ou transférer ton message.</p>
+  <h2>Prestataires et sécurité</h2>
+  <p>Railway héberge le service. Brevo peut transmettre des alertes aux bénévoles sans ton adresse ni tes choix. Les réponses passent par la messagerie de Bokebi et la tienne. Sur Signal, ton profil et tes réglages de confidentialité déterminent ce qui est visible. Les échanges sur ces services restent distincts du formulaire.</p>
+  <p>Railway est une société américaine. L’hébergement et l’assistance technique peuvent impliquer des accès hors de l’Espace économique européen.</p>
+  {% if hosting_info %}<p>{{ hosting_info }}</p>{% endif %}
+  <p>Les cookies techniques protègent le formulaire et la session pendant une heure. On sécurise le service dans notre intérêt légitime et celui des personnes qui l’utilisent. Le site n’installe aucun outil de suivi publicitaire ou de mesure d’audience. L’hébergeur peut traiter des données de connexion comme ton adresse IP.</p>
+  <h2>Combien de temps&nbsp;?</h2>
+  <p>Le formulaire et sa confirmation ont une durée de validité d’une heure. On conserve une demande le temps de l’accompagnement, puis on la supprime de l’application 30 jours après sa clôture. Tu peux aussi nous demander de clore ton dossier.</p>
+  <p>L’effacement du dossier ne supprime pas automatiquement les e-mails, les messages Signal ou les copies de sauvegarde. Tu peux nous demander des précisions sur leur conservation et les garanties de transfert.</p>
+  {% if retention_info %}<p>{{ retention_info }}</p>{% endif %}
+  <h2>Tes droits</h2>
+  <p>Tu peux retirer ton consentement à tout moment, sans remettre en cause le traitement effectué avant le retrait. Tu peux demander l’accès à tes données, leur rectification, leur effacement et, selon les conditions applicables, leur limitation ou leur portabilité. Tu peux aussi t’opposer aux traitements fondés sur l’intérêt légitime.</p>
+  <p>Écris à <a href="mailto:entraide@bokebi.fr">entraide@bokebi.fr</a>. Tu peux également adresser une réclamation à la <a href="https://www.cnil.fr/fr/plaintes" rel="noreferrer">CNIL</a>.</p>
+{% endblock %}

@@ -10,8 +10,10 @@ from django.utils import timezone
 from contacts.models import HelpRequestRecord
 from contacts.notifications import send_help_notification
 from domain.entities import HelpStatus, Situation
-from surveys.models import SurveyCreationReceipt, WorkplaceSurveyRecord
-from test_views import ask, create, token
+from django.contrib.sessions.models import Session
+from django_otp import DEVICE_ID_SESSION_KEY
+from django_otp.plugins.otp_totp.models import TOTPDevice
+from test_views import ask, token
 
 pytestmark = pytest.mark.django_db(databases=["default", "contacts"])
 QUEUE = "admin:contacts_helprequestrecord_changelist"
@@ -21,7 +23,7 @@ def test_alert_after_commit_is_generic_and_sent_once(client, settings, django_ca
     settings.CONTACT_NOTIFICATION_RECIPIENTS = ["operator@example.com"]
     settings.BOKEBI_PUBLIC_URL = "https://bokebi.example"
     form_token = token(client, "/aide/")
-    data = {"email": "submitter@example.com", "flow": form_token, "situations": [Situation.HEALTH]}
+    data = {"email": "submitter@example.com", "flow": form_token, "situations": [Situation.PRESSURE]}
     with django_capture_on_commit_callbacks(using="contacts", execute=True):
         assert client.post("/aide/", data).status_code == 302
         assert client.post("/aide/", data).status_code == 302
@@ -30,7 +32,7 @@ def test_alert_after_commit_is_generic_and_sent_once(client, settings, django_ca
     assert alert.to == ["operator@example.com"]
     assert f"https://bokebi.example{reverse(QUEUE)}" in alert.body
     record = HelpRequestRecord.objects.get()
-    assert all(value not in alert.body for value in (record.email, str(record.id), record.survey_id, str(Situation.HEALTH)))
+    assert all(value not in alert.subject + alert.body for value in (record.email, str(record.id), str(Situation.PRESSURE)))
     assert record.notification_due_at is None
 
 
@@ -70,84 +72,93 @@ def test_unconfigured_or_unsent_alert_remains_due(client, settings, monkeypatch,
     assert row.notification_due_at > timezone.now()
 
 
-def test_maintenance_purges_only_closed_dossiers_and_stale_creation_receipts(client):
-    poll, _, _ = create(client, seed=True)
+def test_deferred_alert_only_sends_during_maintenance(client, settings, django_capture_on_commit_callbacks):
+    settings.CONTACT_NOTIFICATION_RECIPIENTS = ["operator@example.com"]
+    settings.BOKEBI_DEFER_NOTIFICATIONS = True
+    with django_capture_on_commit_callbacks(using="contacts", execute=True):
+        ask(client)
+    assert not mail.outbox
+    call_command("maintain_bokebi")
+    call_command("maintain_bokebi")
+    assert len(mail.outbox) == 1
+
+
+def test_maintenance_purges_only_expired_sessions_and_closed_dossiers(client):
+    ask(client)
     now = timezone.now()
     cutoff = now - timedelta(days=30)
-    initial = HelpRequestRecord.objects.get()
-    initial.status = HelpStatus.CLOSED
-    initial.closed_at = cutoff
-    initial.save(update_fields=["status", "closed_at"])
+    Session.objects.create(session_key="expired", expire_date=cutoff, session_data="")
+    HelpRequestRecord.objects.update(status=HelpStatus.CLOSED, closed_at=cutoff)
     recently_closed = HelpRequestRecord.objects.create(
-        id=uuid4(), email="closed@example.com", from_survey=True, survey_id=poll.public_id,
-        created_at=cutoff, status=HelpStatus.CLOSED, closed_at=cutoff + timedelta(minutes=5),
+        id=uuid4(), email="closed@example.com", created_at=cutoff,
+        status=HelpStatus.CLOSED, closed_at=cutoff + timedelta(minutes=5),
     )
     pending = HelpRequestRecord.objects.create(
-        id=uuid4(), email="pending@example.com", from_survey=True, survey_id=poll.public_id,
-        created_at=cutoff,
+        id=uuid4(), email="pending@example.com", created_at=cutoff,
     )
-    SurveyCreationReceipt.objects.create(public_id="expired", created_at=now - timedelta(days=2))
     call_command("maintain_bokebi")
     assert set(HelpRequestRecord.objects.values_list("pk", flat=True)) == {recently_closed.pk, pending.pk}
-    assert list(SurveyCreationReceipt.objects.values_list("public_id", flat=True)) == [poll.public_id]
-    assert WorkplaceSurveyRecord.objects.get().response_count == 1
+    assert Session.objects.get().session_key == client.session.session_key
 
 
-def test_admin_is_private_and_groups_requests(client, admin_client, django_user_model):
-    poll, _, _ = create(client)
-    ask(client, f"/s/{poll.public_id}/aide/", email="colleague@example.com", situations=[Situation.OVERTIME])
-    HelpRequestRecord.objects.update(created_at=timezone.now() - timedelta(hours=25))
+def verify_device(client, user):
+    device = TOTPDevice.objects.create(user=user, confirmed=True)
+    session = client.session
+    session[DEVICE_ID_SESSION_KEY] = device.persistent_id
+    session.save()
+
+
+@pytest.fixture
+def verified_client(admin_client, admin_user):
+    verify_device(admin_client, admin_user)
+    return admin_client
+
+
+def test_admin_is_private_and_requires_permission(client, verified_client, django_user_model):
+    ask(client, situations=[Situation.OVERTIME])
+    row = HelpRequestRecord.objects.get()
+    HelpRequestRecord.objects.update(created_at=timezone.now() - timedelta(days=7))
+    ask(client, email="colleague@example.com")
     queue = reverse(QUEUE)
     assert client.get(queue).status_code == 302
-    client.force_login(django_user_model.objects.create_user(username="staff", is_staff=True))
+    user = django_user_model.objects.create_user(username="staff", is_staff=True)
+    client.force_login(user)
+    assert client.get(queue).status_code == 302
+    verify_device(client, user)
     assert client.get(queue).status_code == 403
-    listing = admin_client.get(queue)
+    listing = verified_client.get(queue)
+    assert "no-store" in listing["Cache-Control"]
     assert b"colleague@example.com" in listing.content
-    assert b"en retard" in listing.content
-    assert b"Demande initiale" in listing.content
-    narrowed = admin_client.get(queue, {"survey_id__exact": poll.public_id})
-    assert narrowed.status_code == 200
-    assert len(narrowed.context["cl"].result_list) == 2
-    record = HelpRequestRecord.objects.get(from_survey=True)
-    detail = reverse("admin:contacts_helprequestrecord_change", args=[record.pk])
-    assert "ni payées ni récupérées" in admin_client.get(detail).content.decode()
-    assert admin_client.get(reverse("admin:contacts_helprequestrecord_add")).status_code == 403
-    assert admin_client.get(reverse("admin:contacts_helprequestrecord_delete", args=[record.pk])).status_code == 403
-    poll.delete()
-    listing = admin_client.get(queue)
-    assert b"Aucun sondage actif" in listing.content
-    assert "Sondage supprimé" in listing.content.decode()
+    assert "À revoir" in listing.content.decode() and b"sondage" not in listing.content
+    detail = reverse("admin:contacts_helprequestrecord_change", args=[row.pk])
+    assert "ni payées ni récupérées" in verified_client.get(detail).content.decode()
+    assert verified_client.post(detail, {"email": "changed@example.com"}).status_code == 403
+    HelpRequestRecord.objects.filter(pk=row.pk).update(situations=["pay", "unknown"])
+    assert "Évolution du poste" in verified_client.get(detail).content.decode()
+    assert verified_client.get(reverse("admin:contacts_helprequestrecord_add")).status_code == 403
+    assert verified_client.get(reverse("admin:contacts_helprequestrecord_delete", args=[row.pk])).status_code == 403
 
 
-def test_admin_status_actions_enforce_domain_rules_and_stop_notifications(client, admin_client):
+def test_admin_status_actions_enforce_domain_rules_and_stop_notifications(client, verified_client):
     ask(client)
     queue = reverse(QUEUE)
     record = HelpRequestRecord.objects.get()
     selection = {"_selected_action": [str(record.pk)]}
-    invalid = admin_client.post(queue, {"action": "mark_in_progress", **selection}, follow=True)
+    invalid = verified_client.post(queue, {"action": "mark_in_progress", **selection}, follow=True)
     assert b"sans changement de statut" in invalid.content
     for action, status in (
         ("mark_contacted", HelpStatus.CONTACTED),
         ("mark_in_progress", HelpStatus.IN_PROGRESS),
         ("mark_closed", HelpStatus.CLOSED),
     ):
-        assert admin_client.post(queue, {"action": action, **selection}).status_code == 302
+        assert verified_client.post(queue, {"action": action, **selection}).status_code == 302
         record.refresh_from_db()
         assert record.status == status
     assert record.notification_due_at is None
     assert record.created_at <= record.contacted_at <= record.closed_at
 
 
-def test_survey_admin_only_shows_aggregate_after_threshold(client, admin_client):
-    poll, _, _ = create(client, seed=True)
-    detail = reverse("admin:surveys_workplacesurveyrecord_change", args=[poll.pk])
-    assert b"Disponibles" in admin_client.get(detail).content
-    poll.response_count = 3
-    poll.save(update_fields=["response_count"])
-    assert b"1 sur 3" in admin_client.get(detail).content
-    assert admin_client.get(reverse("admin:surveys_workplacesurveyrecord_add")).status_code == 403
-    assert admin_client.get(reverse("admin:surveys_workplacesurveyrecord_delete", args=[poll.pk])).status_code == 403
-    assert admin_client.post(detail, {"name": "Tampered"}).status_code == 403
+    assert "À revoir" not in verified_client.get(queue).content.decode()
 
 
 def test_idempotent_new_status_keeps_pending_notification(client):

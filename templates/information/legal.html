@@ -1,0 +1,12 @@
+{% extends 'information_page.html' %}
+{% block article %}
+  <h2>Édition</h2>
+  <p>Bokebi est une initiative indépendante et bénévole. Le site est édité à titre non professionnel par un particulier. L’article 1-1 de la <a href="https://www.legifrance.gouv.fr/loda/id/JORFTEXT000000801164/" rel="noreferrer">loi pour la confiance dans l’économie numérique</a> encadre la publication des coordonnées de l’éditeur.</p>
+  {% if controller %}<p>{{ controller }}</p>{% endif %}
+  <h2>Hébergement</h2>
+  <p>Railway Corp., 548 Market St, Suite 500, San Francisco, CA 94104, États-Unis.</p>
+  {% if hosting_info %}<p>{{ hosting_info }}</p>{% endif %}
+  <h2>Contact</h2>
+  <p>Pour nous écrire ou signaler un problème, utilise <a href="mailto:entraide@bokebi.fr">entraide@bokebi.fr</a>.</p>
+  <a href="{% url 'information-page' 'privacy' %}">Confidentialité et données personnelles</a>
+{% endblock %}

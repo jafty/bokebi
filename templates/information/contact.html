@@ -1,0 +1,21 @@
+{% extends 'information_page.html' %}
+{% block article %}
+  <p class="lead">Tu veux nous parler de ton travail&nbsp;? Tu peux commencer sans donner ton nom ou celui de ton entreprise.</p>
+  {% if paused %}
+    <p>Les nouvelles demandes sont temporairement suspendues. Les demandes concernant tes données restent possibles.</p>
+  {% else %}
+    {% include 'components/cta.html' %}
+    <p>On répond bénévolement. Il faut parfois plusieurs jours pour recevoir une réponse.</p>
+  {% endif %}
+  {% if signal_url %}
+    <h2>Sur Signal</h2>
+    <p>Tu utilises déjà Signal&nbsp;? <a href="{{ signal_url }}" rel="noreferrer noopener">Écris-nous sur Signal</a> pour une conversation individuelle. Tu peux commencer simplement.</p>
+    <blockquote>Bonjour, j’aimerais parler d’un problème au travail.</blockquote>
+    <p>Ton profil peut être visible. Vérifie ton nom, ta photo, la visibilité de ton numéro et les notifications sur ton appareil. Le formulaire fonctionne sans Signal.</p>
+  {% endif %}
+  <h2>Par e-mail</h2>
+  <p>Pour une question sur Bokebi ou pour exercer tes droits, écris à <a href="mailto:entraide@bokebi.fr">entraide@bokebi.fr</a>. Utilise une adresse personnelle et évite les noms de collègues, les documents et les détails médicaux.</p>
+  <h2>Si tu ne peux pas attendre</h2>
+  <p>Bokebi n’est pas un service d’urgence. En cas de danger immédiat en France, appelle le <a href="tel:112">112</a>.</p>
+  <p>Pour une question de droit du travail, tu peux consulter le <a href="https://code.travail.gouv.fr/" rel="noreferrer">Code du travail numérique</a> ou chercher un <a href="https://www.justice.fr/annuaire/lieux-dacces-au-droit" rel="noreferrer">point-justice</a> près de chez toi.</p>
+{% endblock %}

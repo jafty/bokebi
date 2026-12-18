@@ -1,19 +1,18 @@
+import logging
 import re
-from datetime import timedelta
-from urllib.parse import parse_qs, urlparse
+import time
 
 import pytest
 from django.test import Client
-from django.urls import reverse
-from django.utils import timezone
 
+from config.privacy import SafeRequestFormatter
 from contacts.models import HelpRequestRecord
 from domain.entities import Situation
-from surveys.models import VoteReceipt, WorkplaceSurveyRecord
-from surveys.repositories import DjangoSurveyRepository
+from surveys.session import FLOW_LIFETIME
 
 pytestmark = pytest.mark.django_db(databases=["default", "contacts"])
 EMAIL = "private@example.com"
+SIGNAL = "https://signal.me/#eu/" + "aZ-_" * 16
 
 
 def token(client, route):
@@ -25,193 +24,166 @@ def ask(client, route="/aide/", email=EMAIL, **fields):
     return client.post(route, {"email": email, "flow": token(client, route), **fields})
 
 
-def prepare(client, **fields):
-    response = ask(client, **fields)
-    return response.url.replace("/confirmation/", "/partage/")
-
-
-def create(client, *, password="", seed=False):
-    preparation = prepare(client, situations=[Situation.PAY])
-    response = client.post(preparation, {"name": "Dépôt Sud", "password": password, "include_situations": seed})
-    assert response.status_code == 302
-    return WorkplaceSurveyRecord.objects.get(), response.url, preparation
-
-
-def test_landing_has_two_help_links_and_keeps_author_credit(client):
-    html = client.get("/").content.decode()
-    assert html.count(">Recevoir de l’aide</a>") == 2
-    assert html.count('href="/aide/"') == 2
-    assert "Conçu par un développeur web indépendant" in html
-    assert "cdn.tailwindcss.com" not in html
-    assert client.get("/surveys/new/").status_code == 404
+def test_landing_has_one_action_in_hero_and_explains_small_team_support(client):
+    response = client.get("/")
+    html = response.content.decode()
+    hero = html.split('<section class="hero">')[1].split('</section>')[0]
+    assert hero.count("<a ") == 1
+    assert 'href="/aide/">Recevoir de l’aide' in hero
+    assert "Gratuit et confidentiel" in hero
+    assert "<svg" not in html and "On peut faire le point" not in html
+    assert "Toulouse et sa métropole" in html and "seulement trois" in html
+    assert "une association, un collectif, un syndicat ou un organisme" in html.lower()
+    assert "sans ton accord" in html and "plusieurs jours" in html
+    assert "développeur" not in html and "signal.me" not in html
+    assert "default-src 'self'" in response["Content-Security-Policy"]
+    assert not response.cookies
 
 
 @pytest.mark.parametrize("page", ["legal", "privacy", "ethics", "contact"])
-def test_information_pages(client, page):
-    assert client.get(reverse("information-page", args=[page])).status_code == 200
-    assert client.get(reverse("information-page", args=["missing"])).status_code == 404
-
-
-def test_help_form_empty_selection_and_skip_survey(client):
-    route = reverse("request-help")
-    csrf = Client(enforce_csrf_checks=True)
-    data = {"email": EMAIL, "flow": token(csrf, route)}
-    assert csrf.post(route, data).status_code == 403
-    response = csrf.post(route, {**data, "csrfmiddlewaretoken": csrf.cookies["csrftoken"].value})
-    assert response.status_code == 302
-    confirmation = csrf.get(response.url)
-    assert b"Pas maintenant" in confirmation.content
-    assert "no-store" in confirmation["Cache-Control"]
-    assert confirmation["Referrer-Policy"] == "same-origin"
-    assert EMAIL.encode() not in confirmation.content
-    assert HelpRequestRecord.objects.get().situations == []
-    assert WorkplaceSurveyRecord.objects.count() == 0
-    assert Client().get(response.url).status_code == 404
-    assert client.put(route).status_code == 405
-
-
-def test_help_form_validation_and_replay(client):
-    route = reverse("request-help")
-    flow = token(client, route)
-    invalid = client.post(route, {"flow": flow, "email": "invalid", "situations": ["bad-choice"]})
-    assert invalid.status_code == 400
-    assert invalid.context["flow"] == flow
-    assert set(invalid.context["form"].errors) == {"email", "situations"}
-    expired = client.post(route, {"flow": "bad", "email": EMAIL})
-    assert expired.status_code == 400
-    assert "expiré" in expired.content.decode()
-    assert not HelpRequestRecord.objects.exists()
-    for email in (EMAIL, "changed@example.com"):
-        assert client.post(route, {"flow": flow, "email": email}).status_code == 302
-    assert HelpRequestRecord.objects.get().email == EMAIL
-
-
-@pytest.mark.parametrize("seed", [False, True])
-def test_survey_creation_share_and_replay(client, seed):
-    poll, ready, preparation = create(client, seed=seed)
-    before = client.get(preparation)
-    assert b"Ajouter mes situations comme" in before.content
-    assert b'checked' not in before.content
-    assert client.post(preparation, {"name": "x" * 201}).status_code == 400
-    assert client.post(preparation, {"name": "New name"}).url == ready
-    assert WorkplaceSurveyRecord.objects.count() == 1
-    assert poll.response_count == int(seed)
-    assert VoteReceipt.objects.count() == int(seed)
-    assert poll.name == "Dépôt Sud"
-    assert Client().get(ready).status_code == 404
-    response = client.get(ready)
+def test_information_pages(client, page, settings):
+    settings.BOKEBI_CONTROLLER = "Entité <test>"
+    settings.BOKEBI_HOSTING_INFO = "Coordonnées de l’hébergeur"
+    settings.BOKEBI_RETENTION_INFO = "Durées confirmées"
+    response = client.get(f"/informations/{page}/")
     assert response.status_code == 200
-    assert EMAIL.encode() not in response.content
-    assert response.context["deletion_key"] not in poll.deletion_key_hash
-    share = parse_qs(urlparse(response.context["whatsapp_url"]).query)["text"][0]
-    assert share == f"Salut ! Voici un petit sondage sur nos conditions de travail. Si tu veux y répondre : http://testserver/s/{poll.public_id}/"
-    route = reverse("take-survey", args=[poll.public_id])
-    assert client.post(route, {"none_applies": "on"}).status_code == 302
-    poll.refresh_from_db()
-    assert poll.response_count == 1
+    if page in ("legal", "privacy"):
+        assert "Entité &lt;test&gt;" in response.content.decode()
+        assert "Coordonnées de l’hébergeur" in response.content.decode()
+    assert ("Durées confirmées" in response.content.decode()) == (page == "privacy")
+    assert client.get("/informations/unlisted/").status_code == 404
 
 
-def test_no_seed_choice_for_empty_help_request_and_confirmation_expires(client):
-    preparation = prepare(client)
-    assert b"Ajouter mes situations" not in client.get(preparation).content
-    assert client.post(preparation, {"include_situations": "on"}).status_code == 302
-    poll = WorkplaceSurveyRecord.objects.get()
-    assert poll.name == "Votre équipe"
-    assert poll.response_count == 0
-    HelpRequestRecord.objects.update(created_at=timezone.now() - timedelta(hours=1, seconds=1))
-    assert client.get(preparation).status_code == 404
+def test_optional_signal_never_replaces_form(client, settings):
+    settings.BOKEBI_SIGNAL_URL = SIGNAL
+    html = client.get("/").content.decode()
+    assert f'href="{SIGNAL}" rel="noreferrer noopener"' in html
+    assert "Écrire sur Signal" in html and 'href="/aide/"' in html
+    assert "<svg" not in html
+    contact = client.get("/informations/contact/").content.decode()
+    assert "Le formulaire fonctionne sans Signal" in contact and "numéro" in contact
 
 
-def test_protected_survey_gate_applies_to_every_public_entrypoint(client):
-    poll, _, _ = create(client, password="open sesame")
-    for name in ("take-survey", "results", "survey-help"):
-        guest = Client()
-        path = reverse(name, args=[poll.public_id])
-        assert guest.get(path).status_code == 403
-        assert guest.post(path, {}).status_code == 403
-        assert guest.post(path, {"survey_password": "wrong"}).status_code == 403
-        assert guest.post(path, {"survey_password": "open sesame"}).url == path
-        assert guest.get(path).status_code == 200
-        assert client.get(path).status_code == 200
-    assert poll.password_hash != "open sesame"
-    assert not VoteReceipt.objects.exists()
+@pytest.mark.parametrize("url", [
+    "https://signal.me/#p/+33000000000", "https://signal.group/#anything",
+    SIGNAL + "?source=a", SIGNAL[:-1], SIGNAL.replace("signal.me", "example.com"), "javascript:alert(1)",
+])
+def test_invalid_signal_link_stays_hidden(client, settings, url):
+    settings.BOKEBI_SIGNAL_URL = url
+    assert "Écrire sur Signal" not in client.get("/").content.decode()
+    assert url not in client.get("/informations/contact/").content.decode()
 
 
-def test_threshold_and_contextual_help_are_independent(client):
-    poll, _, _ = create(client)
-    vote_url = reverse("take-survey", args=[poll.public_id])
-    result_url = reverse("results", args=[poll.public_id])
-    help_url = reverse("survey-help", args=[poll.public_id])
-    expected = (
-        "à partir de 3 réponses", "Encore 2 réponses", "Plus qu’une réponse",
-        "3 réponses enregistrées", "4 réponses enregistrées",
-    )
-    for count in range(5):
-        visitor = Client()
-        result = visitor.get(result_url)
-        assert expected[count] in result.content.decode()
-        assert (b"<meter" in result.content) is (count >= 3)
-        assert f'href="{help_url}"'.encode() in result.content
-        if count in (0, 4):
-            response = ask(visitor, help_url, email=f"colleague{count}@example.com", situations=[Situation.HEALTH])
-            assert response.status_code == 302
-            confirmation = visitor.get(response.url)
-            assert b"Retourner aux" in confirmation.content
-            assert visitor.get(response.url.replace("/confirmation/", "/partage/")).status_code == 404
-            assert visitor.get(response.url.replace("/confirmation/", "/lien/")).status_code == 404
-        if count < 4:
-            assert visitor.get(vote_url).status_code == 200
-            data = {"situations": [Situation.PAY]} if count % 2 else {"none_applies": "on"}
-            assert visitor.post(vote_url, data).url == result_url
-            assert "Ta réponse a été enregistrée." in visitor.get(result_url).content.decode()
-            assert visitor.post(vote_url, data).url == result_url
-            assert "déjà été enregistrée" in visitor.get(result_url).content.decode()
-    requests = HelpRequestRecord.objects.filter(from_survey=True, survey_id=poll.public_id)
-    assert [request.situations for request in requests] == [[Situation.HEALTH], [Situation.HEALTH]]
-    poll.refresh_from_db()
-    assert poll.response_count == 4
-    assert poll.counts == [0, 0, 0, 0, 2]
-    assert "2 réponses sur 4" in client.get(result_url).content.decode()
-    assert "0 réponse sur 4" in client.get(result_url).content.decode()
+def test_pause_blocks_already_open_forms_and_hides_signal(client, settings):
+    flow = token(client, "/aide/")
+    settings.BOKEBI_SIGNAL_URL = SIGNAL
+    settings.BOKEBI_PAUSED = True
+    for url in ("/", "/informations/contact/", "/faire-le-point/"):
+        html = client.get(url).content.decode()
+        assert "signal.me" not in html and 'href="/aide/"' not in html
+    assert client.get("/aide/").status_code == 503
+    assert client.post("/aide/", {"email": EMAIL, "flow": flow}).status_code == 503
+    assert not HelpRequestRecord.objects.exists()
 
 
-@pytest.mark.parametrize("payload", [{}, {"none_applies": "on", "situations": ["pay"]}, {"situations": ["invalid"]}])
-def test_ballot_validation_keeps_results_unchanged(client, payload):
-    poll, _, _ = create(client)
-    route = reverse("take-survey", args=[poll.public_id])
-    assert client.post(route, payload).status_code == 400
-    assert not VoteReceipt.objects.exists()
+def test_share_and_checklist_collect_nothing(client):
+    share = client.get("/partager/?source=private")
+    assert not share.cookies and b"private" not in share.content
+    assert share.content.count(b"<textarea readonly") == 3
+    assert share.content.count(b"https://www.bokebi.fr/") == 5
+    assert b'bokebi-qr.svg' in share.content
+    checklist = client.get("/faire-le-point/")
+    assert checklist.content.count(b"<li>") == 6 and not checklist.cookies
+    for page in [share, checklist]:
+        assert b"<form" not in page.content
+        assert client.post(page.request["PATH_INFO"]).status_code == 405
 
 
-def test_contextual_form_rejects_a_token_from_another_context(client):
-    poll, _, _ = create(client)
-    help_url = reverse("survey-help", args=[poll.public_id])
-    assert client.post(help_url, {"flow": token(client, "/aide/"), "email": EMAIL}).status_code == 400
+def test_retired_urls_reveal_nothing_and_never_accept_contacts(client, django_assert_num_queries):
+    for url in ("/surveys/new/", "/s/abc/", "/s/xyz/results/", "/s/xyz/delete/",
+                "/s/xyz/aide/", "/aide/abc/partage/", "/aide/xyz/lien/"):
+        with django_assert_num_queries(0), django_assert_num_queries(0, using="contacts"):
+            response = client.get(url)
+            post = client.post(url, {"email": EMAIL})
+        assert response.status_code == post.status_code == 410
+        assert response.content == post.content == client.get("/s/old/").content
+        assert response["Referrer-Policy"] == "no-referrer"
+        assert "no-store" in response["Cache-Control"]
+        assert not response.cookies
+
+
+def test_form_is_minimal_and_csrf_protected():
+    client = Client(enforce_csrf_checks=True)
+    response = client.get("/aide/")
+    html = response.content.decode()
+    assert set(re.findall(r'<input [^>]*name="([^"]+)"', html)) == {
+        "csrfmiddlewaretoken", "flow", "situations", "email",
+    }
+    assert html.count('type="checkbox"') == len(Situation) == 10
+    assert html.count("<legend>") == 4 and html.count(" required") == 1
+    assert "no-store" in response["Cache-Control"]
+    assert "noindex" in response["X-Robots-Tag"]
+    refused = ask(client)
+    assert refused.status_code == 403
+    assert b"Revenir au formulaire" in refused.content
+    assert not HelpRequestRecord.objects.exists()
+
+
+def test_email_only_and_session_bound_confirmation(client):
+    response = ask(client)
+    assert response.status_code == 302
+    row = HelpRequestRecord.objects.get()
+    assert not row.situations and row.email == EMAIL
+    assert not any(value in response.url for value in (EMAIL, str(row.pk), row.pk.hex))
+    assert client.get(response.url + "bad/").status_code == 404
+    assert Client().get(response.url).status_code == 404
+    receipt = client.get(response.url)
+    assert receipt.status_code == 200
+    assert receipt["Referrer-Policy"] == "no-referrer"
+    assert EMAIL.encode() not in receipt.content
+    assert b'href="/partager/"' in receipt.content
+    assert client.get("/partager/").content == Client().get("/partager/").content
+
+
+def test_replay_preserves_first_submission_and_separate_tabs_work(client):
+    flows = [token(client, "/aide/") for _ in range(2)]
+    choices = ["schedule", "contract", "schedule"]
+    data = {"flow": flows[0], "email": EMAIL, "situations": choices, "survey_id": "ignore"}
+    assert client.post("/aide/", data).status_code == 302
+    assert client.post("/aide/", {**data, "email": "other@example.com"}).status_code == 302
+    row = HelpRequestRecord.objects.get()
+    assert row.situations == ["contract", "schedule"] and row.email == EMAIL
+    assert client.post("/aide/", {**data, "flow": flows[1]}).status_code == 302
+    assert HelpRequestRecord.objects.count() == 2
+
+
+@pytest.mark.parametrize("email, choices", [
+    ("not-an-email", ["wages"]), ("", []), (EMAIL, ["health"]), (EMAIL, ["unknown"]),
+])
+def test_invalid_request_is_not_saved(client, email, choices):
+    response = ask(client, email=email, situations=choices)
+    assert response.status_code == 400
+    assert b'role="alert"' in response.content
+    assert not HelpRequestRecord.objects.exists()
+
+
+def test_expired_and_foreign_tokens_must_be_resubmitted(client, monkeypatch):
+    foreign = token(Client(), "/aide/")
+    flow = token(client, "/aide/")
+    receipt = ask(client).url
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now + FLOW_LIFETIME + 1)
+    assert client.get(receipt).status_code == 404
+    for invalid in ("", foreign, flow):
+        response = client.post("/aide/", {"flow": invalid, "email": EMAIL, "situations": ["other"]})
+        assert response.status_code == 400
+        assert "expiré" in response.content.decode() and b"checked" in response.content
+        assert response.context["flow"] != invalid
     assert HelpRequestRecord.objects.count() == 1
+    assert client.post("/aide/", {"flow": response.context["flow"], "email": EMAIL}).status_code == 302
 
 
-def test_delete_does_not_affect_help_or_allow_recreation(client):
-    poll, ready, preparation = create(client, seed=True)
-    url = reverse("delete-survey", args=[poll.public_id])
-    assert client.get(url).status_code == 200
-    assert client.post(url, {"deletion_key": "wrong"}).status_code == 400
-    key = client.get(ready).context["deletion_key"]
-    assert client.post(url, {"deletion_key": key}).url == "/"
-    assert not VoteReceipt.objects.exists()
-    assert HelpRequestRecord.objects.exists()
-    assert client.get(ready).status_code == 404
-    assert client.post(preparation, {}).status_code == 404
-    assert client.get(reverse("take-survey", args=[poll.public_id])).status_code == 404
-
-
-def test_vote_deleted_between_read_and_write_returns_404(client, monkeypatch):
-    poll, _, _ = create(client)
-    url = reverse("take-survey", args=[poll.public_id])
-    original = DjangoSurveyRepository.add_ballot
-
-    def delete_before_ballot(repo, public_id, receipt, ballot):
-        repo.delete(public_id)
-        return original(repo, public_id, receipt, ballot)
-
-    monkeypatch.setattr(DjangoSurveyRepository, "add_ballot", delete_before_ballot)
-    assert client.post(url, {"none_applies": "on"}).status_code == 404
+def test_log_formatter_drops_sensitive_details():
+    record = logging.LogRecord("django.request", logging.ERROR, "", 1, "/aide/secret/ %s", (EMAIL,), None)
+    record.status_code = 400
+    assert SafeRequestFormatter().format(record) == "ERROR django.request HTTP 400"

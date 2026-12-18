@@ -2,10 +2,11 @@ import ast
 import sys
 from pathlib import Path
 
+from django.apps import apps
+from django.contrib.sessions.models import Session
 from django.db import models, router
 
 from contacts.models import HelpRequestRecord
-from surveys.models import VoteReceipt, WorkplaceSurveyRecord
 
 
 def test_domain_imports_only_standard_library_or_domain():
@@ -17,13 +18,14 @@ def test_domain_imports_only_standard_library_or_domain():
                 assert node.module.split(".")[0] in sys.stdlib_module_names | {"domain"}
 
 
-def test_contacts_are_isolated_and_votes_have_no_individual_choices():
+def test_contacts_are_isolated_and_surveys_are_retired():
     assert router.db_for_read(HelpRequestRecord) == "contacts"
     assert router.db_for_write(HelpRequestRecord) == "contacts"
-    assert router.allow_relation(HelpRequestRecord(), WorkplaceSurveyRecord()) is False
+    assert router.allow_relation(HelpRequestRecord(), Session()) is False
     assert router.allow_migrate("contacts", "contacts")
     assert not router.allow_migrate("default", "contacts")
     assert not router.allow_migrate("contacts", "surveys")
     assert router.allow_migrate("default", "surveys")
-    assert {field.name for field in VoteReceipt._meta.fields} == {"id", "survey", "digest"}
+    assert not list(apps.get_app_config("surveys").get_models())
+    assert {field.name for field in HelpRequestRecord._meta.fields}.isdisjoint({"survey_id", "from_survey"})
     assert not any(isinstance(field, models.ForeignKey) for field in HelpRequestRecord._meta.fields)

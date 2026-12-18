@@ -1,34 +1,36 @@
+from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 
-from domain.entities import HelpRequest, HelpStatus, Situation, SurveyId
+from domain.entities import HelpRequest, HelpStatus, Situation
 from .models import HelpRequestRecord
+from .notifications import send_help_notification
 
 
 def to_request(row):
     return HelpRequest(
-        row.pk.hex, row.email, frozenset(Situation(s) for s in row.situations),
-        SurveyId(row.survey_id), row.from_survey, row.created_at, HelpStatus(row.status),
+        row.pk.hex, row.email, frozenset(Situation(s) for s in row.situations if s in Situation),
+        row.created_at, HelpStatus(row.status),
         row.contacted_at, row.closed_at,
     )
 
 
 class DjangoHelpRepository:
-    def get(self, request_id):
-        row = HelpRequestRecord.objects.filter(pk=request_id).first()
-        return None if row is None else to_request(row)
-
     def add_once(self, request):
         _, created = HelpRequestRecord.objects.get_or_create(
             pk=request.id,
             defaults={
                 "email": request.email,
                 "situations": sorted(request.situations),
-                "survey_id": request.survey_id,
-                "from_survey": request.from_survey,
                 "created_at": request.created_at,
                 "notification_due_at": request.created_at,
             },
         )
+        if created and not settings.BOKEBI_DEFER_NOTIFICATIONS:
+            transaction.on_commit(
+                lambda: send_help_notification(request.id, timezone.now()),
+                using="contacts", robust=True,
+            )
         return created
 
     @transaction.atomic(using="contacts")

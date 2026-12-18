@@ -1,19 +1,8 @@
-<fieldset class="choices">
-  <legend>{{ form.situations.label }}</legend>
-  <p class="secondary">Tu peux choisir plusieurs situations.</p>
-  {{ form.situations.errors }}
-  <div class="choice-list">
-    {% for choice in form.situations %}
-      <label class="choice-card">
-        {{ choice.tag }}
-        <span>{{ choice.choice_label }}</span>
-      </label>
+{% for group, choices in form.situation_groups %}
+  <fieldset class="choices">
+    <legend>{{ group }}</legend>
+    {% for choice in choices %}
+      <label class="choice">{{ choice.tag }}<span>{{ choice.choice_label }}</span></label>
     {% endfor %}
-  </div>
-  {% if form.none_applies %}
-    <label class="choice-card choice-none">
-      {{ form.none_applies }}
-      <span>{{ form.none_applies.label }}</span>
-    </label>
-  {% endif %}
-</fieldset>
+  </fieldset>
+{% endfor %}

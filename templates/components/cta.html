@@ -1,0 +1,5 @@
+{% if paused %}
+  <p>Les nouvelles demandes sont en pause. <a href="{% url 'information-page' 'contact' %}">Trouver un autre interlocuteur</a></p>
+{% else %}
+  <a class="action primary" href="{% url 'request-help' %}">Recevoir de l’aide</a>
+{% endif %}

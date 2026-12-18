@@ -2,16 +2,26 @@
 {% block title %}Recevoir de l’aide | Bokebi{% endblock %}
 {% block content %}
 <section class="prose">
-  <h1>Qu’est-ce qui ne va pas au travail&nbsp;?</h1>
-  <p>Une personne de Bokebi te répondra par e-mail sous 24&nbsp;h. Si aucune case ne correspond, tu peux continuer sans en cocher.</p>
-  <form method="post">
+  <h1>Qu’est-ce qui se passe au travail&nbsp;?</h1>
+  <p class="lead">Tu peux cocher plusieurs cases ou <a href="#id_email">laisser seulement ton adresse e-mail</a>.</p>
+  <p>Pas besoin de compte. On te répond par e-mail, bénévolement. Ça peut prendre plusieurs jours.</p>
+  <form method="post" action="{% url 'request-help' %}">
     {% csrf_token %}
     <input type="hidden" name="flow" value="{{ flow }}">
-    {{ form.non_field_errors }}
+    {% if form.errors %}
+      <div role="alert" class="errors">
+        {{ form.non_field_errors }}
+        {{ form.situations.errors }}
+        {% if form.email.errors %}<a href="#id_email">Vérifie ton adresse e-mail</a>{% endif %}
+      </div>
+    {% endif %}
     {% include 'components/situations.html' %}
-    {% include 'components/field.html' with field=form.email %}
-    <p class="secondary">Bokebi reçoit ton adresse e-mail et les situations que tu choisis pour pouvoir te répondre.{% if survey_id %} L’équipe verra aussi à quel sondage ta demande est liée.{% endif %}</p>
-    {% include 'components/submit.html' with label="Envoyer ma demande" %}
+    <div class="email-section">
+      {% include 'components/field.html' with field=form.email %}
+      <p class="secondary">En envoyant ta demande, tu acceptes que les bénévoles chargés du suivi utilisent ton e-mail et tes choix pour te répondre. Tu peux retirer ton accord à tout moment. On efface ta demande de l’application 30 jours après sa clôture.</p>
+      <p class="secondary">Personne n’est contacté à ton sujet sans ton accord. <a href="{% url 'information-page' 'privacy' %}">Tes données et tes droits</a></p>
+      <button class="action primary" type="submit">Envoyer ma demande</button>
+    </div>
   </form>
 </section>
 {% endblock %}

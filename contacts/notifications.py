@@ -38,12 +38,3 @@ def send_help_notification(request_id, now):
             logger.error("Échec de notification Bokebi (%s).", type(error).__name__)
     row.notification_due_at = None if delivered else now + RETRY_DELAY
     row.save(update_fields=["notification_due_at"])
-
-
-
-class DjangoHelpNotifications:
-    def request_received(self, request_id):
-        transaction.on_commit(
-            lambda: send_help_notification(request_id, timezone.now()),
-            using="contacts", robust=True,
-        )

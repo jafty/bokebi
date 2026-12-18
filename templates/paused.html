@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Demandes en pause | Bokebi{% endblock %}
+{% block content %}
+<section class="prose">
+  <h1>Les nouvelles demandes sont en pause</h1>
+  <p>Le formulaire est temporairement fermé. Aucune nouvelle demande n’a été enregistrée.</p>
+  <a href="{% url 'information-page' 'contact' %}">Trouver un autre interlocuteur</a>
+</section>
+{% endblock %}

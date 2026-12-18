@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Un problème technique est survenu | Bokebi{% endblock %}
+{% block content %}
+<section class="prose">
+  <h1>Un problème technique est survenu</h1>
+  <p>Réessaie un peu plus tard. En cas de doute sur un envoi, tu peux nous écrire à entraide@bokebi.fr.</p>
+  <a href="{% url 'home' %}">Retour à l’accueil</a>
+</section>
+{% endblock %}

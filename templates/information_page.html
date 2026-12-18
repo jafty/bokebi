@@ -1,13 +1,8 @@
 {% extends 'base.html' %}
 {% block title %}{{ title }} | Bokebi{% endblock %}
 {% block content %}
-<article class="prose">
+<article class="prose information">
   <h1>{{ title }}</h1>
-  {% for heading, body in sections %}
-    <section class="section">
-      <h2>{{ heading }}</h2>
-      <p>{{ body }}</p>
-    </section>
-  {% endfor %}
+  {% block article %}{% endblock %}
 </article>
 {% endblock %}

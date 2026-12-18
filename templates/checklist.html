@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Faire le point sur ton travail | Bokebi{% endblock %}
+{% block content %}
+<article class="prose">
+  <h1>Comment savoir si quelque chose ne va pas au travail&nbsp;?</h1>
+  <p class="lead">Parfois, on s’habitue à des choses qui mériteraient d’être discutées. Tu peux te poser ces questions pour toi, sans rien nous envoyer.</p>
+  <ul class="reflection">
+    <li>Ton planning change souvent au dernier moment&nbsp;?</li>
+    <li>Tu arrives plus tôt ou tu repars plus tard sans que ce temps soit compté&nbsp;?</li>
+    <li>Tu dois travailler pendant tes pauses&nbsp;?</li>
+    <li>Tu dois régulièrement faire le travail de plusieurs personnes&nbsp;?</li>
+    <li>Tu as peur de poser des questions sur ta paie&nbsp;?</li>
+    <li>Tu ne sais plus à qui parler de ce qui se passe&nbsp;?</li>
+  </ul>
+  <h2>Par où commencer&nbsp;?</h2>
+  <p>Pense à un exemple récent. Qu’est-ce qui s’est passé&nbsp;? Quand&nbsp;? Qu’est-ce que tu aimerais voir changer&nbsp;?</p>
+  <p>Un planning, un message ou un bulletin de paie que tu as déjà peut t’aider à te souvenir des faits. Garde ces documents pour toi, dans un endroit sûr. Tu n’as rien à nous envoyer.</p>
+  <p>Ces questions ne suffisent pas à dire si une situation est légale. Tu peux nous en parler gratuitement, même si tu as encore des doutes.</p>
+  {% include 'components/cta.html' %}
+  <p class="section"><a href="{% url 'share' %}">Faire connaître Bokebi à un collègue</a></p>
+</article>
+{% endblock %}
