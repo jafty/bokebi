@@ -138,7 +138,6 @@ span[role=status] { color: var(--muted); font-size: 1rem; }
   gap: .75rem;
   min-height: var(--tap-target);
   padding: .65rem .85rem;
-  border-radius: .55rem;
   background: var(--surface);
   cursor: pointer;
   line-height: 1.35;
@@ -153,14 +152,14 @@ input[type=email], textarea {
   display: block;
   width: 100%;
   border: 1px solid #8d8288;
-  border-radius: .55rem;
+  border-radius: 0;
   padding: .7rem .85rem;
   background: white;
   color: inherit;
   font: inherit;
   line-height: 1.45;
 }
-textarea { font-size: 1.05rem; resize: vertical; }
+textarea { border-radius: .55rem; font-size: 1.05rem; resize: vertical; }
 .email-section { margin-top: 2.5rem; }
 .email-section label {
   display: block;
@@ -171,7 +170,6 @@ textarea { font-size: 1.05rem; resize: vertical; }
 .submit-request {
   min-height: var(--tap-target);
   padding: .65rem 1.15rem;
-  border-radius: .55rem;
   background: var(--link);
   color: white;
   font-weight: bold;
